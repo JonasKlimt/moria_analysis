@@ -1,0 +1,57 @@
+[project]
+name = "simpl-minerals-analysis"
+version = "1.0.0"
+description = "Parametrised superstructure LCA of simplified mineral supply chains (2025-2050)"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = "==3.11.*"
+authors = [{ name = "Jonas Klimt", email = "j.b.j.klimt@cml.leidenuniv.nl" }]
+
+# Versions are pinned to the environment the published results were produced with
+# (conda env `premise_bw25`, Python 3.11.13). See README for installation.
+dependencies = [
+    # Brightway 2.5 stack -- LCA calculations and inventory import
+    "bw2data==4.7",
+    "bw2io==0.9.17",
+    "bw2calc==2.5.0",
+    "bw2analyzer==0.11.7",
+    "bw_processing==1.5",
+    "pypardiso==0.4.6",              # sparse solver used by bw2calc on Intel MKL
+    "ecoinvent_interface==3.1",      # ecoinvent download used by bw2io.import_ecoinvent_release
+
+    # Prospective background databases
+    "premise==2.4.4",
+    "premise_gwp==0.9.10",
+
+    # Parametrised foreground model (not on PyPI -- installed from GitHub)
+    "simpl_minerals @ git+https://github.com/JonasKlimt/simpl_minerals",
+
+    # Data handling, I/O and plotting
+    "pandas==2.2.3",
+    "numpy==1.26.4",
+    "matplotlib==3.10.3",
+    "openpyxl==3.1.5",
+    "PyYAML==6.0.3",
+    "python-dotenv==1.2.2",          # reads ecoinvent/premise credentials from .env
+]
+
+[project.optional-dependencies]
+# Needed only to run the analysis notebooks (01-05); the standalone scripts do not require them.
+notebooks = [
+    "jupyterlab==4.4.4",
+    "ipykernel==6.29.5",
+]
+
+[project.urls]
+"Parametrised model" = "https://github.com/JonasKlimt/simpl_minerals"
+"Ore-grade projections" = "https://github.com/JonasKlimt/ore_grade"
+"Mineral inventories (Lai et al.)" = "https://doi.org/10.5281/zenodo.15075067"
+
+# This repository is an analysis pipeline, not an installable package: `pip install -e .`
+# installs the dependencies only.
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = []

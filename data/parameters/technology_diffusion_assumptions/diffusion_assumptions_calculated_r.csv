@@ -1,0 +1,11 @@
+technology,model_parameter,promotion_start_year,initial_diffusion_rate,initial_diffusion_rate_effective,target_diffusion_rate,quality_of_assumption,target_uncertainty,target_diffusion_rate_lower,target_diffusion_rate_upper,saturation_fraction,T_to_2050,r,r_lower,r_upper
+Mine electrification,mine electrification,2025,0.05,0.05,1.0,high,0.05,0.95,1.0,0.95,25,0.235555,0.200222,0.270888
+Electrification of equipment,electrification of equipment,2025,0.5,0.5,1.0,high,0.05,0.95,1.0,0.95,25,0.117778,0.100111,0.135444
+Low temperature heat electrification,low T heat electrification,2025,0.0,0.001,1.0,high,0.05,0.95,1.0,0.95,25,0.394048,0.334941,0.453155
+High temperature generation via hydrogen,high T heat generation via H2,2039,0.0,0.001,0.5,low,0.15,0.35,0.65,0.95,11,0.832459,0.70759,0.957327
+On-site renewable electricity,on-site renewable energy,2015,0.0,0.001,1.0,high,0.05,0.95,1.0,0.95,35,0.281463,0.239243,0.323682
+Biobased reductant,biobased reductant,2030,0.01,0.01,0.5,low,0.15,0.35,0.65,0.95,20,0.341813,0.290541,0.393085
+Tailings bioleaching,tailings bioleaching,2025,0.05,0.05,0.5,mid,0.1,0.4,0.6,0.95,25,0.205667,0.174817,0.236517
+Tailings backfilling,tailings backfilling,1999,0.0,0.001,0.5,mid,0.1,0.4,0.6,0.95,51,0.17955,0.152617,0.206482
+Water circularity,water circularity,2025,0.05,0.05,0.5,low,0.15,0.35,0.65,0.95,25,0.205667,0.174817,0.236517
+Water source,water source,2025,0.1,0.1,0.3,low,0.15,0.15,0.45,0.95,25,0.145503,0.123678,0.167329

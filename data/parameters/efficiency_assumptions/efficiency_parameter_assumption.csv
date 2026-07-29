@@ -1,0 +1,7 @@
+parameter,model_parameter,stage,low_pct_per_year,mid_pct_per_year,high_pct_per_year,theoretical_max
+Energy efficiency,energy efficiency,Mining/Concentration,0.5,1.0,1.5,0.375
+Energy efficiency,energy efficiency,Purification/Refining,0.1,0.2,0.5,0.375
+Material efficiency,material efficiency,Mining/Concentration,0.1,0.2,0.3,0.3
+Material efficiency,material efficiency,Purification/Refining,0.1,0.2,0.3,0.3
+Recovery efficiency,recovery efficiency,Mining/Concentration,0.1,0.5,1.0,0.3
+Recovery efficiency,recovery efficiency,Purification/Refining,0.01,0.05,0.1,0.3
