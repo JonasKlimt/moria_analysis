@@ -29,3 +29,4 @@ analysis/export/
 # Mineral inventories from Lai et al. -- download from Zenodo (see README), not redistributed here.
 data/inventories_Lai_et_al_2026/*
 !data/inventories_Lai_et_al_2026/README.md
+!data/inventories_Lai_et_al_2026/market_activity_names.yml

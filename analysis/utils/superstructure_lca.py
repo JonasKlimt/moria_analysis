@@ -13,17 +13,17 @@ affected technosphere/biosphere matrix cells (``sum_inter_duplicates=False``), r
 packages via ``bw2calc``'s ``data_objs`` composition.
 
 It reads the same AB-compatible SDF you would load into Activity Browser alongside the base
-database. ``run_superstructure_lca`` overlays a single (foreground) SDF; the paper pipeline uses
-``run_superstructure_lca_combined``, which overlays a background *and* a foreground SDF at once
-(one factorization per background x foreground combination) -- the same result Activity Browser
-produces from the two superstructure files with a "product" combination.
+database. ``run_superstructure_lca_combined`` overlays a background *and* a foreground SDF at
+once (one factorization per background x foreground combination) -- the same result Activity
+Browser produces from the two superstructure files with a "product" combination.
 
-See ``analysis/03_run_superstructure_mode.ipynb`` and ``analysis/04_superstructure_lca.ipynb``.
+See ``analysis/03_run_simpl_minerals.ipynb`` and ``analysis/04_superstructure_lca.ipynb``.
 """
 
 from __future__ import annotations
 
 import ast
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -247,8 +247,9 @@ def _contribution_rows(
 def _score_scenario(
     lca: bc.LCA,
     scenario_labels: dict[str, Any],
-    fu_names: list[str],
-    activity_ids_by_name: dict[str, int],
+    fu_keys: list[tuple[str, str]],
+    activity_ids_by_key: dict[tuple[str, str], int],
+    fu_labels: dict[tuple[str, str], str],
     methods: list[tuple],
     first_method: tuple,
     contrib_min_share: float,
@@ -264,9 +265,10 @@ def _score_scenario(
     first functional unit, with ``lci()`` already computed.
     """
     current_method = first_method
-    for fu_index, fu_name in enumerate(fu_names):
+    for fu_index, fu_key in enumerate(fu_keys):
         if fu_index > 0:
-            lca.lci(demand={activity_ids_by_name[fu_name]: 1})
+            lca.lci(demand={activity_ids_by_key[fu_key]: 1})
+        fu_label = fu_labels[fu_key]
         for method in methods:
             if method != current_method:
                 lca.switch_method(method)
@@ -274,14 +276,14 @@ def _score_scenario(
             lca.lcia()
 
             rows.append(
-                {**scenario_labels, "functional_unit": fu_name,
+                {**scenario_labels, "functional_unit": fu_label,
                  "impact_category": method[2], "score": lca.score}
             )
             for _, contrib_row in _contribution_rows(
                 lca, contrib_min_share, contrib_add_other_row, activity_product_cache
             ).iterrows():
                 contrib_rows.append(
-                    {**scenario_labels, "functional_unit": fu_name,
+                    {**scenario_labels, "functional_unit": fu_label,
                      "impact_category": method[2],
                      "reference_product": contrib_row["reference_product"],
                      "contribution_score": contrib_row["contribution_score"],
@@ -289,86 +291,59 @@ def _score_scenario(
                 )
 
 
+def _build_fu_labels(fu_keys: list[tuple[str, str]]) -> dict[tuple[str, str], str]:
+    """Map each (name, reference product) functional-unit key to a display label for the
+    "functional_unit" column of the results/contribution CSVs.
+
+    Almost every dataset name is unique among the functional units actually run, so its label is
+    just that name. The rare name shared by two different activities (e.g. a multi-output mine
+    allocated once per output metal -- see module docstring) would otherwise produce two result
+    rows with an identical, now-ambiguous "functional_unit" value; those get their reference
+    product appended so they stay distinguishable in the output.
+    """
+    name_counts = Counter(name for name, _ in fu_keys)
+    return {
+        (name, ref_product): name if name_counts[name] == 1 else f"{name} ({ref_product})"
+        for name, ref_product in fu_keys
+    }
+
+
 def _validate_fus_methods(
-    base_db: str, functional_units: list[str], methods: list[tuple]
-) -> tuple[dict[str, int], list[str], list[tuple]]:
+    base_db: str, functional_units: list[tuple[str, str]], methods: list[tuple]
+) -> tuple[dict[tuple[str, str], int], list[tuple[str, str]], list[tuple]]:
     """Resolve functional-unit ids and methods for ``base_db``; raise if any are unavailable.
+
+    ``functional_units`` are (activity name, reference product) pairs, not names alone: a
+    handful of dataset names in the foreground database are shared by two genuinely different
+    activities (e.g. a multi-output mine allocated once per output metal), so resolving by name
+    alone would silently pick an arbitrary one of them.
 
     Both lists must resolve completely. Silently skipping an unregistered method would drop a
     whole impact category from the results with no signal at all -- the mismatch only surfaces
     much later as a category missing from the plots, if at all.
     """
-    activity_ids_by_name = {activity["name"]: activity.id for activity in bd.Database(base_db)}
-    valid_fu_names = [fu for fu in functional_units if fu in activity_ids_by_name]
+    activity_ids_by_key = {
+        (activity["name"], activity.get("reference product")): activity.id
+        for activity in bd.Database(base_db)
+    }
+    functional_units = [tuple(fu) for fu in functional_units]
+    valid_fu_keys = [fu for fu in functional_units if fu in activity_ids_by_key]
     valid_methods = [method for method in methods if tuple(method) in set(bd.methods)]
 
-    missing_fus = [fu for fu in functional_units if fu not in activity_ids_by_name]
+    missing_fus = [fu for fu in functional_units if fu not in activity_ids_by_key]
     missing_methods = [method for method in methods if tuple(method) not in set(bd.methods)]
     if missing_fus or missing_methods:
         raise ValueError(
             f"Not all functional units / methods are present in project '{bd.projects.current}'.\n"
             f"  missing functional units ({len(missing_fus)}): {missing_fus}\n"
             f"  missing methods ({len(missing_methods)}): {missing_methods}\n"
-            "Check the exact tuples against `bd.methods` -- indicator names differ between "
-            "LCIA method families (e.g. EF v3.1 water use is 'user deprivation potential "
-            "(deprivation-weighted water consumption)', not 'water scarcity footprint')."
+            "Functional units are (name, reference product) pairs -- check both against the "
+            "activity, not just the name. Check method tuples against `bd.methods` -- indicator "
+            "names differ between LCIA method families (e.g. EF v3.1 water use is 'user "
+            "deprivation potential (deprivation-weighted water consumption)', not 'water "
+            "scarcity footprint')."
         )
-    return activity_ids_by_name, valid_fu_names, valid_methods
-
-
-def run_superstructure_lca(
-    project_name: str,
-    base_db: str,
-    bg_db: str,
-    sdf: pd.DataFrame,
-    functional_units: list[str],
-    methods: list[tuple],
-    contrib_min_share: float = 0.01,
-    contrib_add_other_row: bool = True,
-    biosphere_db: str = "biosphere3",
-) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Run LCA + contribution analysis for every scenario in a single ``sdf`` against ``base_db``.
-
-    One base LCA is factorized once; each scenario is applied as an overlay datapackage that
-    replaces the affected matrix cells. A ``"base"`` row (no overlay) is always included.
-
-    Returns ``(results_df, contrib_df)`` with a ``scenario`` column.
-    """
-    bd.projects.set_current(project_name)
-    id_mapping = build_id_mapping([base_db, bg_db, biosphere_db])
-    activity_ids_by_name, valid_fu_names, valid_methods = _validate_fus_methods(
-        base_db, functional_units, methods
-    )
-
-    first_fu = {activity_ids_by_name[valid_fu_names[0]]: 1}
-    first_method = valid_methods[0]
-    base_lca = bc.LCA(first_fu, first_method)
-    base_lca.lci(factorize=True)
-    base_packages = list(base_lca.packages)
-
-    # (scenario_label, overlay | None); the base has no overlay.
-    scenario_entries: list[tuple[str, bwp.Datapackage | None]] = [("base", None)]
-    for idx, scenario in enumerate(scenario_columns(sdf)):
-        scenario_entries.append(
-            (scenario, build_overlay(sdf, scenario, id_mapping, name=f"scenario_overlay_{idx}"))
-        )
-
-    rows: list[dict[str, Any]] = []
-    contrib_rows: list[dict[str, Any]] = []
-    activity_product_cache: dict[Any, str] = {}
-
-    for scenario_label, overlay in scenario_entries:
-        print(f"Scenario: {scenario_label}")
-        data_objs = base_packages + ([overlay] if overlay is not None else [])
-        lca = bc.LCA(first_fu, first_method, data_objs=data_objs)
-        lca.lci(factorize=True)
-        _score_scenario(
-            lca, {"scenario": scenario_label}, valid_fu_names, activity_ids_by_name,
-            valid_methods, first_method, contrib_min_share, contrib_add_other_row,
-            activity_product_cache, rows, contrib_rows,
-        )
-
-    return pd.DataFrame(rows), pd.DataFrame(contrib_rows)
+    return activity_ids_by_key, valid_fu_keys, valid_methods
 
 
 def net_self_loops(sdf: pd.DataFrame) -> pd.DataFrame:
@@ -401,7 +376,7 @@ def run_superstructure_lca_combined(
     bg_db: str,
     fg_sdf: pd.DataFrame,
     bg_sdf: pd.DataFrame,
-    functional_units: list[str],
+    functional_units: list[tuple[str, str]],
     methods: list[tuple],
     combinations: list[tuple[str | None, str | None]] | None = None,
     contrib_min_share: float = 0.01,
@@ -409,6 +384,9 @@ def run_superstructure_lca_combined(
     biosphere_db: str = "biosphere3",
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Run LCA + contributions over background x foreground scenario combinations.
+
+    ``functional_units`` are (activity name, reference product) pairs -- see
+    :func:`_validate_fus_methods` for why the pair, not the name alone, is required.
 
     Overlays a background SDF (``bg_db`` cells) and a foreground SDF (``base_db`` cells) on one
     factorized base LCA. The two overlays touch disjoint matrix columns, so they compose without
@@ -424,11 +402,12 @@ def run_superstructure_lca_combined(
     bg_sdf = net_self_loops(bg_sdf)
 
     id_mapping = build_id_mapping([base_db, bg_db, biosphere_db])
-    activity_ids_by_name, valid_fu_names, valid_methods = _validate_fus_methods(
+    activity_ids_by_key, valid_fu_keys, valid_methods = _validate_fus_methods(
         base_db, functional_units, methods
     )
+    fu_labels = _build_fu_labels(valid_fu_keys)
 
-    first_fu = {activity_ids_by_name[valid_fu_names[0]]: 1}
+    first_fu = {activity_ids_by_key[valid_fu_keys[0]]: 1}
     first_method = valid_methods[0]
     base_lca = bc.LCA(first_fu, first_method)
     base_lca.lci(factorize=True)
@@ -466,8 +445,8 @@ def run_superstructure_lca_combined(
         lca = bc.LCA(first_fu, first_method, data_objs=base_packages + overlays)
         lca.lci(factorize=True)
         _score_scenario(
-            lca, {"scenario_bg": bg_col, "scenario_fg": fg_col}, valid_fu_names,
-            activity_ids_by_name, valid_methods, first_method, contrib_min_share,
+            lca, {"scenario_bg": bg_col, "scenario_fg": fg_col}, valid_fu_keys,
+            activity_ids_by_key, fu_labels, valid_methods, first_method, contrib_min_share,
             contrib_add_other_row, activity_product_cache, rows, contrib_rows,
         )
 

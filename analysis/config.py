@@ -22,9 +22,10 @@ REPO_ROOT = ANALYSIS_DIR.parent
 
 DATA_DIR = REPO_ROOT / "data"
 INVENTORY_DIR = DATA_DIR / "inventories_Lai_et_al_2026" # all inventories in this folder are read into a single foreground database
+MARKET_ACTIVITY_NAMES_YML = INVENTORY_DIR / "market_activity_names.yml"  # global-market activity names + inputs per inventory (see analysis/utils/extract_market_activity_names.py); tracked by git despite the rest of INVENTORY_DIR being gitignored (see .gitignore)
 PARAMETER_DIR = DATA_DIR / "parameters"
 PARAMETER_EXCEL = PARAMETER_DIR / "parameter_assumptions.xlsx"
-PARAMETER_QUALITY_YML = PARAMETER_DIR / "parameter_quality.yml"   # quality rating per parameter (notebook 5)
+PARAMETER_QUALITY_YML = PARAMETER_DIR / "parameter_quality.yml"   # quality rating per parameter
 
 # Assumption tables feeding the parameter projections, grouped by parameter family.
 DIFFUSION_PARAM_DIR = PARAMETER_DIR / "technology_diffusion_assumptions"
@@ -41,9 +42,10 @@ FIGURES_DIR = RESULTS_DIR / "figures"
 TABLES_DIR = RESULTS_DIR / "tables"
 LCA_RESULTS_DIR = TABLES_DIR / "lca_results"
 
-# Figure subfolders, one per figure family (notebook 5 writes the first three).
+# Figure subfolders, one per figure family.
 PARAMETER_EFFECTS_FIG_DIR = FIGURES_DIR / "parameter_effects"          # total relative scores per parameter
 CONTRIBUTION_FIG_DIR = FIGURES_DIR / "contribution"                    # product-contribution figures
+MARKET_CONTRIBUTION_FIG_DIR = CONTRIBUTION_FIG_DIR / "by_market"       # one figure per commodity market
 PATHWAY_FIG_DIR = FIGURES_DIR / "pathway"                              # pathway-of-ambition timeseries
 PROJECTIONS_FIG_DIR = FIGURES_DIR / "parameter_projections"            # parameter projections (see analysis/utils/parameter_projections.py)
 
@@ -56,7 +58,6 @@ ANNUAL_DIFFUSION_CSV = DIFFUSION_TABLE_DIR / "annual_diffusion_rates.csv"       
 DIFFUSION_FIG_DIR = PROJECTIONS_FIG_DIR / "diffusion_rates"
 DIFFUSION_FIG = DIFFUSION_FIG_DIR / "annual_diffusion_rates.png"                   # fan-chart figure
 DIFFUSION_FIG_SUBPLOTS = DIFFUSION_FIG_DIR / "annual_diffusion_rates_subplots.png" # per-technology subplot figure
-DIFFUSION_FIG_SUBPLOTS_MAX = DIFFUSION_FIG_DIR / "annual_diffusion_rates_subplots_max_limit.png"  # + theoretical-max line
 
 EFFICIENCY_ASSUMPTIONS_CSV = EFFICIENCY_PARAM_DIR / "efficiency_parameter_assumption.csv"  # raw inputs (%/yr per stage)
 EFFICIENCY_TABLE_DIR = TABLES_DIR / "efficiency_improvements"
@@ -64,10 +65,17 @@ ANNUAL_EFFICIENCY_CSV = EFFICIENCY_TABLE_DIR / "annual_efficiency_improvements.c
 EFFICIENCY_FIG_DIR = PROJECTIONS_FIG_DIR / "efficiency_improvements"
 EFFICIENCY_FIG = EFFICIENCY_FIG_DIR / "annual_efficiency_improvements.png"                   # all series combined
 EFFICIENCY_FIG_SUBPLOTS = EFFICIENCY_FIG_DIR / "annual_efficiency_improvements_subplots.png" # one subplot per parameter and stage
-EFFICIENCY_FIG_SUBPLOTS_MAX = EFFICIENCY_FIG_DIR / "annual_efficiency_improvements_subplots_max_limit.png"  # + theoretical-max line
 
 ORE_GRADE_CSV = ORE_GRADE_PARAM_DIR / "scenario_production_ore_grade_average.csv"  # ore-grade decline scenarios (external)
 ORE_GRADE_HISTORIC_CSV = ORE_GRADE_PARAM_DIR / "weighted_ore_grade_summary.csv"    # historic weighted-average ore grades (external)
+
+# Parameter-effects figures (05b): 2050 relative change per parameter, impact category and case,
+# across all production routes (see utils/plot_style.py for the parameter grouping/order, colours
+# and thresholds). Two views of the same underlying data:
+#   - plot_parameter_effects: per-route detail, one small-multiple panel per parameter.
+#   - plot_parameter_effects_tornado: one compact grouped-bar figure, all parameters at once.
+PARAMETER_EFFECTS_FIG = PARAMETER_EFFECTS_FIG_DIR / "parameter_effects_2050_by_impact_category.png"
+PARAMETER_EFFECTS_TORNADO_FIG = PARAMETER_EFFECTS_FIG_DIR / "parameter_effects_2050_tornado.png"
 OVERVIEW_FIG = PROJECTIONS_FIG_DIR / "overview_parameter_projections.png"          # combined diffusion + efficiency + ore-grade figure
 
 # --------------------------------------------------------------------------------------------
@@ -107,108 +115,56 @@ SUPERSTRUCTURE_DB = f"{FG_DB}_superstructure"           # base database used for
 # Foreground parameter scenarios (columns of data/parameters/parameter_assumptions.xlsx,
 # sheet "parameters") and their background pairings (notebook 4, step 2).
 # --------------------------------------------------------------------------------------------
-# Single-technology-lever scenarios ("_TL"): each one is run against three background
-# scenarios (SSP2-NDC 2025, SSP2-NDC 2050, SSP2-PkBudg650 2050).
-FG_SCENARIOS_TL = [
-    "ore grade_TL",
-    "mine electrification_TL",
-    "electrification of equipment_TL",
-    "low T heat electrification_TL",
-    "high T heat generation via H2_TL",
-    "tailings bioleaching_TL",
-    "tailings backfilling_TL",
-    "energy efficiency_TL",
-    "material efficiency_TL",
-    "recovery efficiency_TL",
-    "water circularity_TL",
-    "water source_TL",
-    "biobased reductant_TL",
-    "on-site renewable energy_TL",
-    "all parameters_TL",
+# Single-technology-lever scenarios: defined at 2050 only, three variants (low/med/high) each,
+# paired with the SSP2-NDC 2050 background scenario.
+SINGLE_LEVER_TECHS = [
+    "mine electrification",
+    "equipment electrification",
+    "low T heat electrification",
+    "high T heat via H2",
+    "tailings bioleaching",
+    "tailings backfilling",
+    "energy efficiency",
+    "material efficiency",
+    "recovery efficiency",
+    "water circularity",
+    "water source",
+    "biobased reductant",
+    "on-site renewable energy",
 ]
-TL_BG_SCENARIOS = [
-    _BG_SCENARIO_BY_PATHWAY_YEAR[("SSP2-NDC", 2025)],
-    _BG_SCENARIO_BY_PATHWAY_YEAR[("SSP2-NDC", 2050)],
-    # _BG_SCENARIO_BY_PATHWAY_YEAR[("SSP2-PkBudg650", 2050)],
+FG_SCENARIOS_SINGLE_LEVER_2050 = [
+    f"{tech} 2050 ({variant})" for tech in SINGLE_LEVER_TECHS for variant in ("low", "med", "high")
 ]
 
-# Pathway-of-ambition scenarios ("_PA"): three variants (low/med/high) per year, each year
-# matched with the SSP2-NDC background scenario of the same year.
+# Pathway-of-ambition scenarios: "ore grade" and "all parameters", three variants (low/med/high)
+# per year (2025-2050), each year matched with the SSP2-NDC background scenario of that year.
+PA_CATEGORIES = ["ore grade", "all parameters"]
 FG_SCENARIOS_PA_BY_YEAR = {
-    2025: [
-        "ore grade 2025_PA(low)", "ore grade 2025_PA(med)", "ore grade 2025_PA(high)",
-        "electrification 2025_PA(low)", "electrification 2025_PA(med)", "electrification 2025_PA(high)",
-        "biobased reductant 2025_PA(low)", "biobased reductant 2025_PA(med)", "biobased reductant 2025_PA(high)",
-        "heat 2025_PA(low)", "heat 2025_PA(med)", "heat 2025_PA(high)",
-        "efficiency 2025_PA(low)", "efficiency 2025_PA(med)", "efficiency 2025_PA(high)",
-        "tailings 2025_PA(low)", "tailings 2025_PA(med)", "tailings 2025_PA(high)",
-        "all parameters 2025_PA(low)", "all parameters 2025_PA(med)", "all parameters 2025_PA(high)"
-        ],
-    2030: [
-        "ore grade 2030_PA(low)", "ore grade 2030_PA(med)", "ore grade 2030_PA(high)",
-        "electrification 2030_PA(low)", "electrification 2030_PA(med)", "electrification 2030_PA(high)",
-        "biobased reductant 2030_PA(low)", "biobased reductant 2030_PA(med)", "biobased reductant 2030_PA(high)",
-        "heat 2030_PA(low)", "heat 2030_PA(med)", "heat 2030_PA(high)",
-        "efficiency 2030_PA(low)", "efficiency 2030_PA(med)", "efficiency 2030_PA(high)",
-        "tailings 2030_PA(low)", "tailings 2030_PA(med)", "tailings 2030_PA(high)",
-        "all parameters 2030_PA(low)", "all parameters 2030_PA(med)", "all parameters 2030_PA(high)"
-        ],
-    2035: [
-        "ore grade 2035_PA(low)", "ore grade 2035_PA(med)", "ore grade 2035_PA(high)",
-        "electrification 2035_PA(low)", "electrification 2035_PA(med)", "electrification 2035_PA(high)",
-        "biobased reductant 2035_PA(low)", "biobased reductant 2035_PA(med)", "biobased reductant 2035_PA(high)",
-        "heat 2035_PA(low)", "heat 2035_PA(med)", "heat 2035_PA(high)",
-        "efficiency 2035_PA(low)", "efficiency 2035_PA(med)", "efficiency 2035_PA(high)",
-        "tailings 2035_PA(low)", "tailings 2035_PA(med)", "tailings 2035_PA(high)",
-        "all parameters 2035_PA(low)", "all parameters 2035_PA(med)", "all parameters 2035_PA(high)"
-        ],
-    2040: [
-        "ore grade 2040_PA(low)", "ore grade 2040_PA(med)", "ore grade 2040_PA(high)",
-        "electrification 2040_PA(low)", "electrification 2040_PA(med)", "electrification 2040_PA(high)",
-        "biobased reductant 2040_PA(low)", "biobased reductant 2040_PA(med)", "biobased reductant 2040_PA(high)",
-        "heat 2040_PA(low)", "heat 2040_PA(med)", "heat 2040_PA(high)",
-        "efficiency 2040_PA(low)", "efficiency 2040_PA(med)", "efficiency 2040_PA(high)",
-        "tailings 2040_PA(low)", "tailings 2040_PA(med)", "tailings 2040_PA(high)",
-        "all parameters 2040_PA(low)", "all parameters 2040_PA(med)", "all parameters 2040_PA(high)"
-        ],
-    2045: [
-        "ore grade 2045_PA(low)", "ore grade 2045_PA(med)", "ore grade 2045_PA(high)",
-        "electrification 2045_PA(low)", "electrification 2045_PA(med)", "electrification 2045_PA(high)",
-        "biobased reductant 2045_PA(low)", "biobased reductant 2045_PA(med)", "biobased reductant 2045_PA(high)",
-        "heat 2045_PA(low)", "heat 2045_PA(med)", "heat 2045_PA(high)",
-        "efficiency 2045_PA(low)", "efficiency 2045_PA(med)", "efficiency 2045_PA(high)",
-        "tailings 2045_PA(low)", "tailings 2045_PA(med)", "tailings 2045_PA(high)",
-        "all parameters 2045_PA(low)", "all parameters 2045_PA(med)", "all parameters 2045_PA(high)"
-        ],
-    2050: [
-        "ore grade 2050_PA(low)", "ore grade 2050_PA(med)", "ore grade 2050_PA(high)",
-        "electrification 2050_PA(low)", "electrification 2050_PA(med)", "electrification 2050_PA(high)",
-        "biobased reductant 2050_PA(low)", "biobased reductant 2050_PA(med)", "biobased reductant 2050_PA(high)",
-        "heat 2050_PA(low)", "heat 2050_PA(med)", "heat 2050_PA(high)",
-        "efficiency 2050_PA(low)", "efficiency 2050_PA(med)", "efficiency 2050_PA(high)",
-        "tailings 2050_PA(low)", "tailings 2050_PA(med)", "tailings 2050_PA(high)",
-        "all parameters 2050_PA(low)", "all parameters 2050_PA(med)", "all parameters 2050_PA(high)"
-        ],
+    year: [f"{category} {year} ({variant})" for category in PA_CATEGORIES for variant in ("low", "med", "high")]
+    for year in (2025, 2030, 2035, 2040, 2045, 2050)
 }
 
 # Full list of foreground parameter scenario names (matches the columns of the parameter
 # assumptions Excel file, minus "parameters"/"location"/"description"/"default").
-FG_SCENARIOS = FG_SCENARIOS_TL + [fg for fgs in FG_SCENARIOS_PA_BY_YEAR.values() for fg in fgs]
+FG_SCENARIOS = FG_SCENARIOS_SINGLE_LEVER_2050 + [fg for fgs in FG_SCENARIOS_PA_BY_YEAR.values() for fg in fgs]
 
 # Explicit (background, foreground) combinations for the superstructure LCA (notebook 4,
-# step 2). Every background scenario that is actually used also gets a (background, None)
-# baseline row, which notebook 5's relative plot indexes against.
+# step 2): every foreground scenario is paired with the SSP2-NDC background scenario of the
+# same year (the single-lever scenarios only exist at 2050). Every background scenario that is
+# actually used also gets a (background, None) baseline row.
 SCENARIO_COMBINATIONS = []
 for _s in PREMISE_SCENARIOS:
+    if _s["pathway"] != "SSP2-NDC":
+        continue
     _bg = _BG_SCENARIO_BY_PATHWAY_YEAR[(_s["pathway"], _s["year"])]
-    _pa_fgs = FG_SCENARIOS_PA_BY_YEAR.get(_s["year"], []) if _s["pathway"] == "SSP2-NDC" else []
-    _tl_fgs = FG_SCENARIOS_TL if _bg in TL_BG_SCENARIOS else []
-    if not _pa_fgs and not _tl_fgs:
+    _fgs = list(FG_SCENARIOS_PA_BY_YEAR.get(_s["year"], []))
+    if _s["year"] == 2050:
+        _fgs += FG_SCENARIOS_SINGLE_LEVER_2050
+    if not _fgs:
         continue
     SCENARIO_COMBINATIONS.append((_bg, None))
-    SCENARIO_COMBINATIONS.extend((_bg, fg) for fg in _tl_fgs)
-    SCENARIO_COMBINATIONS.extend((_bg, fg) for fg in _pa_fgs)
-del _s, _bg, _pa_fgs, _tl_fgs
+    SCENARIO_COMBINATIONS.extend((_bg, fg) for fg in _fgs)
+del _s, _bg, _fgs
 
 # --------------------------------------------------------------------------------------------
 # Scenario difference files and result files
@@ -222,21 +178,119 @@ RESULTS_CONTRIB_CSV = LCA_RESULTS_DIR / "superstructure_bg_fg_contributions.csv"
 # --------------------------------------------------------------------------------------------
 # Functional units and impact assessment methods
 # --------------------------------------------------------------------------------------------
+# (activity name, reference product) pairs -- the pair, not the name alone, is what
+# run_superstructure_lca_combined resolves against the foreground database, since a handful of
+# dataset names in data/inventories_Lai_et_al_2026/market_activity_names.yml are shared by two
+# genuinely different activities (e.g. a multi-output mine allocated once per output metal) and
+# only the (name, reference product) pair disambiguates them. See analysis/utils/superstructure_lca.py.
 FUNCTIONAL_UNITS = [
-    "Aluminium (Al) global market",
-    "Gold (Au) global market",
-    "Cobalt (Co) global market",
-    "Copper (Cu) global market",
-    "Lithium (Li) global market",
-    "Nickel (Ni) global market",
-    "Lead (Pb) global market",
-    "Zinc (Zn) global market",
-    "Graphite (C) global market"
+    ("Aluminium (Al) global market", "Al ingot"),
+    ("Gold (Au) global market", "Refined Au"),
+    ("Cobalt (Co) global market", "Co commodities"),
+    ("Copper (Cu) global market", "Cu cathode"),
+    ("Lithium (Li) global market", "Li commodities"),
+    ("Nickel (Ni) global market", "Ni commodities"),
+    ("Lead (Pb) global market", "Refined Pb"),
+    ("Zinc (Zn) global market", "Zn commodities"),
+    ("Graphite (C) global market", "Battery-grade graphite"),
+]
+# Plain names, for filtering/display against the "functional_unit" column of the results CSVs,
+# which is written as a name -- qualified with the reference product only for the rare functional
+# unit whose name is not unique among those actually run (see superstructure_lca.py).
+FUNCTIONAL_UNIT_NAMES = [name for name, _ in FUNCTIONAL_UNITS]
+
+# Production routes compared in the route-level contribution figure (notebook 05b), two per
+# commodity (left panel first). Each entry is identified exactly as in
+# data/inventories_Lai_et_al_2026/market_activity_names.yml: ``market`` is the top-level key and
+# (``name``, ``reference_product``) is the entry in that market's ``names`` list. The reference
+# product is only used for matching (some names are shared, e.g. the Pb/Zn mine) and is not shown
+# in the figure. ``label`` is the short panel title ("\n" sets the line break; ~18 characters per
+# line fit a panel).
+FUS_CONTRIBUTION = [
+    {"market": "Lithium (Li) global market",
+     "name": "Li2CO3 production in Chile/Salar de Atacama",
+     "reference_product": "Battery-grade Li2CO3",
+     "label": "Brine,\nAtacama (CL)"},
+    {"market": "Lithium (Li) global market",
+     "name": "Spodumene ore mining in Australia/Greenbushes and Li2CO3 production in China/Shehong",
+     "reference_product": "Battery-grade Li2CO3",
+     "label": "Spodumene,\nAU → CN"},
+    {"market": "Aluminium (Al) global market",
+     "name": "Bauxite mining and Al ingot production in China",
+     "reference_product": "Al ingot",
+     "label": "Primary, CN"},
+    {"market": "Aluminium (Al) global market",
+     "name": "Al production in China through Al scraps recycling",
+     "reference_product": "Al ingot",
+     "label": "Scrap recycling,\nCN"},
+    {"market": "Cobalt (Co) global market",
+     "name": "Cu/Co ore mining in DRC and Co production",
+     "reference_product": "Co metal",
+     "label": "Co metal, DRC"},
+    {"market": "Cobalt (Co) global market",
+     "name": "Cu/Co ore mining in DRC and CoSO4 production in China/Tongxiang",
+     "reference_product": "CoSO4",
+     "label": "CoSO$_4$,\nDRC → CN"},
+    {"market": "Nickel (Ni) global market",
+     "name": "Laterite ore mining and NPI production in Indonesia through Blast Furnace Smelting",
+     "reference_product": "NPI",
+     "label": "NPI, BF\nsmelting (ID)"},
+    {"market": "Nickel (Ni) global market",
+     "name": "Laterite ore mining and NiO production in Indonesia through RKEF",
+     "reference_product": "NiO",
+     "label": "NiO, RKEF (ID)"},
+    {"market": "Copper (Cu) global market",
+     "name": "Cu ore mining and Cu production in China/Anhui/Jiangxi through Pyrometallurgy",
+     "reference_product": "Cu cathode",
+     "label": "Pyrometallurgy,\nCN"},
+    {"market": "Copper (Cu) global market",
+     "name": "Cu ore mining and Cu production in Chile through Hydrometallurgy",
+     "reference_product": "Cu cathode",
+     "label": "Hydrometallurgy,\nCL"},
+    {"market": "Zinc (Zn) global market",
+     "name": "Zn ore mining and Zn production in China through Smelting",
+     "reference_product": "Refined Zn",
+     "label": "Zn ore +\nrefining, CN"},
+    {"market": "Zinc (Zn) global market",
+     "name": "Pb/Zn ore mining and Pb/Zn production in Canada/Peru/Chile/the US",
+     "reference_product": "Refined Zn",
+     "label": "Pb/Zn ore +\nrefining, Americas"},
+    {"market": "Gold (Au) global market",
+     "name": "Au ore mining and Au production in China/Qinghai",
+     "reference_product": "Refined Au",
+     "label": "Au ore + refining,\nQinghai (CN)"},
+    {"market": "Gold (Au) global market",
+     "name": "Au ore mining and Au production in Australia",
+     "reference_product": "Refined Au",
+     "label": "Au ore +\nrefining, AU"},
+    {"market": "Lead (Pb) global market",
+     "name": "Pb recovery from Zn ore mining and Zn production in China through Smelting",
+     "reference_product": "Refined Pb",
+     "label": "Zn smelting\nby-product, CN"},
+    {"market": "Lead (Pb) global market",
+     "name": "Pb production in China/Anhui through Pb scraps recycling",
+     "reference_product": "Refined Pb",
+     "label": "Scrap recycling,\nCN"},
+    {"market": "Graphite (C) global market",
+     "name": "Synthetic graphite production in China",
+     "reference_product": "Battery-grade graphite",
+     "label": "Synthetic, CN"},
+    {"market": "Graphite (C) global market",
+     "name": "Graphite ore mining in China/Heilongjiang and natural graphite production in China/Shandong",
+     "reference_product": "Battery-grade graphite",
+     "label": "Natural, CN"},
+]
+# Commodity (market) layout of the route-level contribution figure: each cell holds that market's
+# two FUS_CONTRIBUTION routes side by side.
+CONTRIBUTION_COMMODITY_GRID = [
+    ["Aluminium (Al) global market", "Nickel (Ni) global market", "Graphite (C) global market"],
+    ["Copper (Cu) global market", "Lead (Pb) global market", "Zinc (Zn) global market"],
+    ["Gold (Au) global market", "Cobalt (Co) global market", "Lithium (Li) global market"],
 ]
 
-# Notebook 5 uses this order for its colour ramp, line widths
-# and draw order. The tuples must match the method names registered in the Brightway project
-# exactly -- run_superstructure_lca raises if one is not found.
+# This order sets the colour ramp, line widths and draw order in the result plots. The tuples
+# must match the method names registered in the Brightway project exactly -- run_superstructure_lca
+# raises if one is not found.
 METHODS = [
     ("IPCC 2021", "climate change", "GWP 100a, incl. H and bio CO2"),
     ("ecoinvent-3.10.1", "EF v3.1", "land use", "soil quality index"),

@@ -1,0 +1,879 @@
+# TODO: really needed? If yes, build once at runtime start?
+
+Aluminium (Al) global market:
+  location: GLO
+  names:
+  - name: Aluminium (Al) global market
+    reference_product: Al ingot
+  - name: Bauxite mining and Al ingot production in South America
+    reference_product: Al ingot
+  - name: Bauxite mining and Al ingot production in Oceania
+    reference_product: Al ingot
+  - name: Al ingot production in North America
+    reference_product: Al ingot
+  - name: Al ingot production in Europe
+    reference_product: Al ingot
+  - name: Al ingot production in Russia and rest-of-Europe
+    reference_product: Al ingot
+  - name: Al ingot production in Gulf Cooperation Council (GCC) countries
+    reference_product: Al ingot
+  - name: Al ingot production in Africa
+    reference_product: Al ingot
+  - name: Al ingot production in rest-of-Asia
+    reference_product: Al ingot
+  - name: Bauxite mining and Al ingot production in China
+    reference_product: Al ingot
+  - name: Al production in China through Al scraps recycling
+    reference_product: Al ingot
+  - name: Al production in North America through Al scraps recycling
+    reference_product: Al ingot
+  - name: Al production in Europe through Al scraps recycling
+    reference_product: Al ingot
+  reference_product: Al ingot
+  sheet: Al_Market_GLO
+  source_file: Al_LCIs_BW_Final_v2.xlsx
+  unit: kilogram
+Antimony (Sb) global market:
+  location: GLO
+  names:
+  - name: Antimony (Sb) global market
+    reference_product: Refined Sb
+  - name: Stibnite ore mining and Sb production in China
+    reference_product: Refined Sb
+  reference_product: Refined Sb
+  sheet: Sb_Market_GLO
+  source_file: Sb_LCIs_BW_Final_v1.xlsx
+  unit: kilogram
+Arsenic (As) global market:
+  location: GLO
+  names:
+  - name: Arsenic (As) global market
+    reference_product: As metal
+  - name: As recovery from Cu production worldwide
+    reference_product: As metal
+  reference_product: As metal
+  sheet: As_Market_GLO
+  source_file: As_LCIs_BW_Final_v2.xlsx
+  unit: kilogram
+Beryllium (Be) global market:
+  location: GLO
+  names:
+  - name: Beryllium (Be) global market
+    reference_product: Be metal
+  - name: Bertrandite ore mining and Be metal production in the US
+    reference_product: Be metal
+  reference_product: Be metal
+  sheet: Be_Market_GLO
+  source_file: Be_LCIs_BW_Final_v2.xlsx
+  unit: kilogram
+Bismuth (Bi) global market:
+  location: GLO
+  names:
+  - name: Bismuth (Bi) global market
+    reference_product: Refined Bi
+  - name: Bi recovery from Pb/Zn production in Canada/Peru/Chile/the US
+    reference_product: Refined Bi
+  reference_product: Refined Bi
+  sheet: Bi_Market_GLO
+  source_file: Bi_LCIs_BW_Final_v1.xlsx
+  unit: kilogram
+Boron (B) global market:
+  location: GLO
+  names:
+  - name: Boron (B) global market
+    reference_product: B commodities
+  - name: Colemanite ore mining and Boric acid production in Turkey
+    reference_product: Boric acid (H3BO3)
+  - name: Tincal ore mining and Borax pentahydrate production in Turkey
+    reference_product: Borax pentahydrate (Na2B4O7.5H2O)
+  - name: Tincal ore mining and Borax decahydrate production in Turkey
+    reference_product: Borax decahydrate (Na2B4O7.10H2O)
+  - name: Szaibelyite ore mining and Borax production in China/Liaoning through CO2-soda process
+    reference_product: Borax (Na2B4O7.10H2O)
+  - name: Szaibelyite ore mining and Boric acid production in China/Liaoning through floatation
+    reference_product: Boric acid (H3BO3)
+  - name: Szaibelyite ore mining and Boric acid production in China/Liaoning through two-step process
+    reference_product: Boric acid (H3BO3)
+  reference_product: B commodities
+  sheet: B_Market_GLO
+  source_file: B_LCIs_BW_Final_v1.xlsx
+  unit: kilogram
+Cadmium (Cd) global market:
+  location: GLO
+  names:
+  - name: Cadmium (Cd) global market
+    reference_product: Refined Cd
+  - name: Cd recovery from Zn production in Canada/Kidd Creek
+    reference_product: Refined Cd
+  - name: Cd recovery from Zn production in China/Yangtze through Hydrometallurgy
+    reference_product: Refined Cd
+  reference_product: Refined Cd
+  sheet: Cd_Market_GLO
+  source_file: Cd_LCIs_BW_Final_v1.xlsx
+  unit: kilogram
+Cerium (Ce) global market:
+  location: GLO
+  names:
+  - name: Cerium (Ce) global market
+    reference_product: Ce oxide (CeO2)
+  - name: Cerium oxide (CeO2) production in China/Sichuan
+    reference_product: CeO2
+  - name: Cerium oxide (CeO2) production in the US/Mt. Pass
+    reference_product: CeO2
+  - name: Cerium oxide (CeO2) production in China/Bayan Obo
+    reference_product: CeO2
+  - name: Cerium oxide (CeO2) production in Australia/Mt. Weld - Malaysia
+    reference_product: CeO2
+  - name: Cerium oxide (CeO2) production from ion-adsorption clays in China
+    reference_product: CeO2
+  reference_product: Ce oxide (CeO2)
+  sheet: RE_Market_GLO
+  source_file: RE_LCIs_BW_Final_v3.xlsx
+  unit: kilogram
+Chromium (Cr) global market:
+  location: GLO
+  names:
+  - name: Chromium (Cr) global market
+    reference_product: Cr commodities
+  - name: Chromite ore mining and FeCr production in South Africa/Finland/Kazakhstan through Open Furnace Smelting
+    reference_product: FeCr
+  - name: Chromite ore mining and FeCr production in South Africa/Finland/Kazakhstan through Closed Furnace Smelting (without
+      preheating)
+    reference_product: FeCr
+  - name: Chromite ore mining and FeCr production in South Africa/Finland/Kazakhstan through Closed Furnace Smelting (with
+      preheating)
+    reference_product: FeCr
+  - name: Chromite ore mining and Cr metal production in South Africa/Finland/Kazakhstan
+    reference_product: Cr metal
+  reference_product: Cr commodities
+  sheet: Cr_Market_GLO
+  source_file: Cr_LCIs_BW_Final_v1.xlsx
+  unit: kilogram
+Cobalt (Co) global market:
+  location: GLO
+  names:
+  - name: Cobalt (Co) global market
+    reference_product: Co commodities
+  - name: Ni/Cu/Co ore mining in China/Xinjiang and CoSO4 production in Southeastern China
+    reference_product: CoSO4
+  - name: Cu/Co ore mining in DRC and CoSO4 production in China/Tongxiang
+    reference_product: CoSO4
+  - name: Cu/Co ore mining in DRC and Co3O4 production in China/Quzhou
+    reference_product: Co3O4
+  - name: Cu/Co ore mining in DRC and Co production
+    reference_product: Co metal
+  - name: Co recovery from laterite ore mining and Ni class 1 production in Australia from HPAL
+    reference_product: Co
+  - name: Co recovery from sulfide ore mining and Ni class 1 production in Australia through Flash Smelting
+    reference_product: Co
+  - name: Co(OH)2 production in Europe through hardmetal scrap recycling
+    reference_product: Co(OH)2
+  reference_product: Co commodities
+  sheet: Co_Market_GLO
+  source_file: Co_LCIs_BW_Final_v1.xlsx
+  unit: kilogram
+Copper (Cu) global market:
+  location: GLO
+  names:
+  - name: Copper (Cu) global market
+    reference_product: Cu cathode
+  - name: Cu ore mining and Cu production in Zambia/Muliashi through Heap Leaching (Hydrometallurgy)
+    reference_product: Cu cathode
+  - name: Cu ore mining and Cu production in Zambia/Muliashi through Heap Agitation Leaching (Hydrometallurgy)
+    reference_product: Cu cathode
+  - name: Cu production in China/Anhui/Jiangxi through Cu scraps recycling
+    reference_product: Cu cathode
+  - name: Cu production in Europe through WEEE recycling
+    reference_product: Cu cathode
+  - name: Cu production in China through C&D wastes recycling
+    reference_product: Cu cathode
+  - name: Cu production in China through ELV wastes recycling
+    reference_product: Cu cathode
+  - name: Cu production in China through WEEE recycling
+    reference_product: Cu cathode
+  - name: Cu ore mining and Cu production in Iran/Siasteragi through Hydrometallurgy
+    reference_product: Cu cathode
+  - name: Cu ore mining and Cu production in Chile through Pyrometallurgy
+    reference_product: Cu cathode
+  - name: Cu ore mining and Cu production in Chile through Hydrometallurgy
+    reference_product: Cu cathode
+  - name: Cu ore mining in Australia
+    reference_product: Cu cathode
+  - name: Cu ore mining and Cu production in the US through Pyrometallurgy
+    reference_product: Cu cathode
+  - name: Cu ore mining in Sweden/Aitik and Cu production in Sweden/Rönnskärsverken
+    reference_product: Cu cathode
+  - name: Cu production in Poland through Shaft Furnace (Pyrometallurgy)
+    reference_product: Cu cathode
+  - name: Cu production in Poland through Flash Furnace (Pyrometallurgy)
+    reference_product: Cu cathode
+  - name: Cu ore mining and Cu production in China/Anhui/Jiangxi through Pyrometallurgy
+    reference_product: Cu cathode
+  - name: Cu/Co ore mining and Cu production in DRC through Hydrometallurgy
+    reference_product: Cu cathode
+  reference_product: Cu cathode
+  sheet: Cu_Market_GLO
+  source_file: Cu_LCIs_BW_Final_v2.xlsx
+  unit: kilogram
+Dysprosium (Dy) global market:
+  location: GLO
+  names:
+  - name: Dysprosium (Dy) global market
+    reference_product: Dy oxide (Dy2O3)
+  - name: Dysprosium oxide (Dy2O3) production in China/Bayan Obo
+    reference_product: Dy2O3
+  - name: Dysprosium oxide (Dy2O3) production in Australia/Mt. Weld - Malaysia
+    reference_product: Dy2O3
+  - name: Dysprosium oxide (Dy2O3) production from ion-adsorption clays in China
+    reference_product: Dy2O3
+  reference_product: Dy oxide (Dy2O3)
+  sheet: RE_Market_GLO
+  source_file: RE_LCIs_BW_Final_v3.xlsx
+  unit: kilogram
+Erbium (Er) global market:
+  location: GLO
+  names:
+  - name: Erbium (Er) global market
+    reference_product: Er oxide (Er2O3)
+  - name: Erbium oxide (Er2O3) production in China/Sichuan
+    reference_product: Er2O3
+  - name: Erbium oxide (Er2O3) production in China/Bayan Obo
+    reference_product: Er2O3
+  - name: Erbium oxide (Er2O3) production from ion-adsorption clays in China
+    reference_product: Er2O3
+  reference_product: Er oxide (Er2O3)
+  sheet: RE_Market_GLO
+  source_file: RE_LCIs_BW_Final_v3.xlsx
+  unit: kilogram
+Europium (Eu) global market:
+  location: GLO
+  names:
+  - name: Europium (Eu) global market
+    reference_product: Eu oxide (Eu2O3)
+  - name: Europium oxide (Eu2O3) production in China/Sichuan
+    reference_product: Eu2O3
+  - name: Europium oxide (Eu2O3) production in the US/Mt. Pass
+    reference_product: Eu2O3
+  - name: Europium oxide (Eu2O3) production in China/Bayan Obo
+    reference_product: Eu2O3
+  - name: Europium oxide (Eu2O3) production in Australia/Mt. Weld - Malaysia
+    reference_product: Eu2O3
+  - name: Europium oxide (Eu2O3) production from ion-adsorption clays in China
+    reference_product: Eu2O3
+  reference_product: Eu oxide (Eu2O3)
+  sheet: RE_Market_GLO
+  source_file: RE_LCIs_BW_Final_v3.xlsx
+  unit: kilogram
+Gadolinium (Gd) global market:
+  location: GLO
+  names:
+  - name: Gadolinium (Gd) global market
+    reference_product: Gd oxide (Gd2O3)
+  - name: Gadolinium oxide (Gd2O3) production in China/Sichuan
+    reference_product: Gd2O3
+  - name: Gadolinium oxide (Gd2O3) production in the US/Mt. Pass
+    reference_product: Gd2O3
+  - name: Gadolinium oxide (Gd2O3) production in China/Bayan Obo
+    reference_product: Gd2O3
+  - name: Gadolinium oxide (Gd2O3) production in Australia/Mt. Weld - Malaysia
+    reference_product: Gd2O3
+  - name: Gadolinium oxide (Gd2O3) production from ion-adsorption clays in China
+    reference_product: Gd2O3
+  reference_product: Gd oxide (Gd2O3)
+  sheet: RE_Market_GLO
+  source_file: RE_LCIs_BW_Final_v3.xlsx
+  unit: kilogram
+Germanium (Ge) global market:
+  location: GLO
+  names:
+  - name: Germanium (Ge) global market
+    reference_product: Refined Ge
+  - name: Ge recovery along with Pb/Zn production in Canada/Peru/Chile/the US
+    reference_product: Refined Ge
+  reference_product: Refined Ge
+  sheet: Ge_Market_GLO
+  source_file: Ge_LCIs_BW_Final_v1.xlsx
+  unit: kilogram
+Gold (Au) global market:
+  location: GLO
+  names:
+  - name: Gold (Au) global market
+    reference_product: Refined Au
+  - name: Au ore mining and Au production in China/Qinghai
+    reference_product: Refined Au
+  - name: Au alluvial mining and Au production in Peru through "Carretilla" method
+    reference_product: Refined Au
+  - name: Au alluvial mining and Au production in Peru through "Chupadera/traca" method
+    reference_product: Refined Au
+  - name: Au alluvial mining and Au production in Peru through "Caranchera" method
+    reference_product: Refined Au
+  - name: Au alluvial mining and Au production in Peru through "Dredge" method
+    reference_product: Refined Au
+  - name: Au alluvial mining and Au production in Peru through "Partial chute" method
+    reference_product: Refined Au
+  - name: Au alluvial mining and Au production in Peru through "Complete chute" method
+    reference_product: Refined Au
+  - name: Au ore mining and Au production in Colombia/Antioquia
+    reference_product: Refined Au
+  - name: Au alluvial mining and Au production in Colombia/Antioquia
+    reference_product: Refined Au
+  - name: Au open-pit mining and Au production in Peru
+    reference_product: Refined Au
+  - name: Au production in China through Cu anode slime processing
+    reference_product: Refined Au
+  - name: Au ore mining and Au production in Australia
+    reference_product: Refined Au
+  - name: Au ore mining and Au production in South Africa
+    reference_product: Refined Au
+  - name: Au production in Europe through WEEE recycling
+    reference_product: Refined Au
+  reference_product: Refined Au
+  sheet: Au_Market_GLO
+  source_file: Au_LCIs_BW_Final_v3.xlsx
+  unit: kilogram
+Graphite (C) global market:
+  location: GLO
+  names:
+  - name: Graphite (C) global market
+    reference_product: Battery-grade graphite
+  - name: Graphite ore mining in China/Heilongjiang and natural graphite production in China/Shandong
+    reference_product: Battery-grade graphite
+  - name: Synthetic graphite production in China
+    reference_product: Battery-grade graphite
+  reference_product: Battery-grade graphite
+  sheet: Graphite_Market_GLO
+  source_file: Graphite_LCIs_BW_Final_v1.xlsx
+  unit: kilogram
+Holmium (Ho) global market:
+  location: GLO
+  names:
+  - name: Holmium (Ho) global market
+    reference_product: Ho oxide (Ho2O3)
+  - name: Holmium oxide (Ho2O3) production in China/Bayan Obo
+    reference_product: Ho2O3
+  - name: Holmium oxide (Ho2O3) production from ion-adsorption clays in China
+    reference_product: Ho2O3
+  reference_product: Ho oxide (Ho2O3)
+  sheet: RE_Market_GLO
+  source_file: RE_LCIs_BW_Final_v3.xlsx
+  unit: kilogram
+Indium (In) global market:
+  location: GLO
+  names:
+  - name: Indium (In) global market
+    reference_product: Refined In
+  - name: In recovery from Zn production in Canada/Kidd Creek
+    reference_product: Refined In
+  - name: In recovery from Zn production in China/Yangtze through Hydrometallurgy
+    reference_product: Refined In
+  - name: In recovery from Pb/Zn production in Canada/Peru/Chile/the US
+    reference_product: Refined In
+  reference_product: Refined In
+  sheet: In_Market_GLO
+  source_file: In_LCIs_BW_Final_v1.xlsx
+  unit: kilogram
+Iron (Fe) global market:
+  location: GLO
+  names:
+  - name: Iron (Fe) global market
+    reference_product: Steel
+  - name: Iron ore mining and steel production in Brazil
+    reference_product: Steel
+  - name: Iron ore mining and steel (AHSS) production in China
+    reference_product: Steel
+  - name: Steel billet production in China/Shandong
+    reference_product: Steel
+  - name: Crude steel production in China through Blast Furnace-Basic Oxygen Furnace (BF-BOF)
+    reference_product: Steel
+  - name: Liquid iron production in China
+    reference_product: Steel
+  - name: Steel production in Italy
+    reference_product: Steel
+  - name: Steel production in India
+    reference_product: Steel
+  - name: Steel production in Germany
+    reference_product: Steel
+  - name: Steel production in Korea
+    reference_product: Steel
+  - name: Steel production in Russia
+    reference_product: Steel
+  - name: Steel production in Turkey
+    reference_product: Steel
+  - name: Fe production in China through C&D wastes recycling
+    reference_product: Steel
+  - name: Fe production in China through ELV wastes recycling
+    reference_product: Steel
+  reference_product: Steel
+  sheet: Fe_Market_GLO
+  source_file: Fe_LCIs_BW_Final_v1.xlsx
+  unit: kilogram
+Lanthanum (La) global market:
+  location: GLO
+  names:
+  - name: Lanthanum (La) global market
+    reference_product: La oxide (La2O3)
+  - name: Lanthanum oxide (La2O3) production in China/Sichuan
+    reference_product: La2O3
+  - name: Lanthanum oxide (La2O3) production in the US/Mt. Pass
+    reference_product: La2O3
+  - name: Lanthanum oxide (La2O3) production in China/Bayan Obo
+    reference_product: La2O3
+  - name: Lanthanum oxide (La2O3) production in Australia/Mt. Weld - Malaysia
+    reference_product: La2O3
+  - name: Lanthanum oxide (La2O3) production from ion-adsorption clays in China
+    reference_product: La2O3
+  reference_product: La oxide (La2O3)
+  sheet: RE_Market_GLO
+  source_file: RE_LCIs_BW_Final_v3.xlsx
+  unit: kilogram
+Lead (Pb) global market:
+  location: GLO
+  names:
+  - name: Lead (Pb) global market
+    reference_product: Refined Pb
+  - name: Pb ore mining and refining in China/Jiangxi
+    reference_product: Refined Pb
+  - name: Pb refining from South China
+    reference_product: Refined Pb
+  - name: Pb production in China/Anhui through Pb scraps recycling
+    reference_product: Refined Pb
+  - name: Pb ore recovery from Zn ore mining in China/Guangdong
+    reference_product: Refined Pb
+  - name: Pb recovery from Zn ore mining and Zn production in China through Smelting
+    reference_product: Refined Pb
+  - name: Pb/Zn ore mining and Pb/Zn production in Canada/Peru/Chile/the US
+    reference_product: Refined Pb
+  - name: Pb recovery from Cu ore mining in Sweden/Aitik and Cu production in Sweden/Rönnskärsverken
+    reference_product: Refined Pb
+  reference_product: Refined Pb
+  sheet: Pb_Market_GLO
+  source_file: Pb_LCIs_BW_Final_v2.xlsx
+  unit: kilogram
+Lithium (Li) global market:
+  location: GLO
+  names:
+  - name: Lithium (Li) global market
+    reference_product: Li commodities
+  - name: Li2CO3 production in Argentina/Salar de Cauchari
+    reference_product: Battery-grade Li2CO3
+  - name: Li2CO3 production in Chile/Salar de Atacama
+    reference_product: Battery-grade Li2CO3
+  - name: LiOH.H2O production in Chile/Salar de Atacama
+    reference_product: Battery-grade LiOH.H2O
+  - name: Spodumene ore mining in Australia/Greenbushes and Li2CO3 production in China/Shehong
+    reference_product: Battery-grade Li2CO3
+  - name: Spodumene ore mining in Australia/Greenbushes and LiOH.H2O production in China/Shehong
+    reference_product: Battery-grade LiOH.H2O
+  - name: Li2CO3 production in China/Zhangjiagang
+    reference_product: Battery-grade Li2CO3
+  - name: Li2CO3 production in Argentina/Salar de Olaroz
+    reference_product: Battery-grade Li2CO3
+  - name: Li2CO3 production in China/Chaerhan Salt Lake
+    reference_product: Battery-grade Li2CO3
+  - name: Li2CO3 production in Argentina/Salar del Hombre Muerto
+    reference_product: Battery-grade Li2CO3
+  reference_product: Li commodities
+  sheet: Li_Market_GLO
+  source_file: Li_LCIs_BW_Final_v1.xlsx
+  unit: kilogram
+Lutetium (Lu) global market:
+  location: GLO
+  names:
+  - name: Lutetium (Lu) global market
+    reference_product: Lu oxide (Lu2O3)
+  - name: Lutetium oxide (Lu2O3) production in China/Bayan Obo
+    reference_product: Lu2O3
+  - name: Lutetium oxide (Lu2O3) production from ion-adsorption clays in China
+    reference_product: Lu2O3
+  reference_product: Lu oxide (Lu2O3)
+  sheet: RE_Market_GLO
+  source_file: RE_LCIs_BW_Final_v3.xlsx
+  unit: kilogram
+Magnesium (Mg) global market:
+  location: GLO
+  names:
+  - name: Magnesium (Mg) global market
+    reference_product: Refined Mg
+  - name: Dolomite ore mining and Mg production in China through Pidgeon process
+    reference_product: Refined Mg
+  - name: Dolomite ore mining and Mg production in Brazil through Bolzano process
+    reference_product: Refined Mg
+  reference_product: Refined Mg
+  sheet: Mg_Market_GLO
+  source_file: Mg_LCIs_BW_Final_v2.xlsx
+  unit: kilogram
+Manganese (Mn) global market:
+  location: GLO
+  names:
+  - name: Manganese (Mn) global market
+    reference_product: Mn commodities
+  - name: Mn ore mining and Mn metal production in China
+    reference_product: Mn metal
+  - name: Mn ore mining and FeMn production in Australia/Tasmania
+    reference_product: FeMn
+  - name: Mn ore mining and SiMn production in Australia/Tasmania
+    reference_product: SiMn
+  reference_product: Mn commodities
+  sheet: Mn_Market_GLO
+  source_file: Mn_LCIs_BW_Final_v1.xlsx
+  unit: kilogram
+Metal grade silicon (MG-Si) global market:
+  location: GLO
+  names:
+  - name: Metal grade silicon (MG-Si) global market
+    reference_product: MG-Si
+  - name: Quartz mining and metal-grade Si production in China through Carbon Thermal reduction
+    reference_product: MG-Si
+  - name: Metal-grade Si production in Norway
+    reference_product: MG-Si
+  - name: Quartz mining and high-quality silica sand production in the US
+    reference_product: Silica sand
+  - name: Quartz mining and silica sand production in the US through magnetic separation
+    reference_product: Silica sand
+  - name: Quartz mining and silica sand production in the US through flotation separation
+    reference_product: Silica sand
+  reference_product: MG-Si
+  sheet: MG-Si_Market_GLO
+  source_file: MG-Si_LCIs_BW_Final_v1.xlsx
+  unit: kilogram
+Molybdenum (Mo) global market:
+  location: GLO
+  names:
+  - name: Molybdenum (Mo) global market
+    reference_product: FeMo
+  - name: Mo ore mining and FeMo production in the US
+    reference_product: FeMo
+  - name: Mo ore mining and FeMo production in China
+    reference_product: FeMo
+  - name: FeMo recovery from Cu ore mining in the US
+    reference_product: FeMo
+  reference_product: FeMo
+  sheet: Mo_Market_GLO
+  source_file: Mo_LCIs_BW_Final_v1.xlsx
+  unit: kilogram
+Neodymium (Nd) global market:
+  location: GLO
+  names:
+  - name: Neodymium (Nd) global market
+    reference_product: Nd oxide (Nd2O3)
+  - name: Neodymium oxide (Nd2O3) production in China/Sichuan
+    reference_product: Nd2O3
+  - name: Neodymium oxide (Nd2O3) production in the US/Mt. Pass
+    reference_product: Nd2O3
+  - name: Neodymium oxide (Nd2O3) production in China/Bayan Obo
+    reference_product: Nd2O3
+  - name: Neodymium oxide (Nd2O3) production in Australia/Mt. Weld - Malaysia
+    reference_product: Nd2O3
+  - name: Neodymium oxide (Nd2O3) production from ion-adsorption clays in China
+    reference_product: Nd2O3
+  reference_product: Nd oxide (Nd2O3)
+  sheet: RE_Market_GLO
+  source_file: RE_LCIs_BW_Final_v3.xlsx
+  unit: kilogram
+Nickel (Ni) global market:
+  location: GLO
+  names:
+  - name: Nickel (Ni) global market
+    reference_product: Ni commodities
+  - name: Laterite ore mining and Ni class 1 production in Australia through HPAL
+    reference_product: Ni class 1
+  - name: Sulfide ore mining and Ni class 1 production in Australia through Flash Smelting
+    reference_product: Ni class 1
+  - name: Laterite ore mining and NiO production in Indonesia through RKEF
+    reference_product: NiO
+  - name: Laterite ore mining and FeNi production in Colombia through RKEF
+    reference_product: FeNi
+  - name: Laterite ore mining and NPI production in Indonesia through Blast Furnace Smelting
+    reference_product: NPI
+  - name: Ni ore mining and Ni class 1 production in China/Gansu through GFEM
+    reference_product: Ni class 1
+  - name: Ni ore mining and Ni class 1 production in China/Gansu through LEM
+    reference_product: Ni class 1
+  - name: Laterite ore mining and FeNi production in China through Smelting
+    reference_product: FeNi
+  - name: Laterite ore mining and FeNi production in Australia
+    reference_product: FeNi
+  - name: Ni production in China through Ni waste recycling
+    reference_product: Ni anode plate
+  - name: Ni ore mining and NiSO4 production worldwide
+    reference_product: NiSO4
+  reference_product: Ni commodities
+  sheet: Ni_Market_GLO
+  source_file: Ni_LCIs_BW_Final_v2.xlsx
+  unit: kilogram
+Niobium (Nb) global market:
+  location: GLO
+  names:
+  - name: Niobium (Nb) global market
+    reference_product: Nb commodities
+  - name: Pyrochlore ore mining and FeNb production in Brazil/Araxa
+    reference_product: FeNb
+  - name: Pyrochlore ore mining and Nb2O5 production in Brazil/Araxa
+    reference_product: Nb2O5
+  reference_product: Nb commodities
+  sheet: Nb_Market_GLO
+  source_file: Nb_LCIs_BW_Final_v2.xlsx
+  unit: kilogram
+Praseodymium (Pr) global market:
+  location: GLO
+  names:
+  - name: Praseodymium (Pr) global market
+    reference_product: Pr oxide (Pr6O11)
+  - name: Praseodymium oxide (Pr6O11) production in China/Sichuan
+    reference_product: Pr6O11
+  - name: Praseodymium oxide (Pr6O11) production in the US/Mt. Pass
+    reference_product: Pr6O11
+  - name: Praseodymium oxide (Pr6O11) production in China/Bayan Obo
+    reference_product: Pr6O11
+  - name: Praseodymium oxide (Pr6O11) production in Australia/Mt. Weld - Malaysia
+    reference_product: Pr6O11
+  - name: Praseodymium oxide (Pr6O11) production from ion-adsorption clays in China
+    reference_product: Pr6O11
+  reference_product: Pr oxide (Pr6O11)
+  sheet: RE_Market_GLO
+  source_file: RE_LCIs_BW_Final_v3.xlsx
+  unit: kilogram
+Rare Earths (RE) global market:
+  location: GLO
+  names:
+  - name: Rare Earths (RE) global market
+    reference_product: Rare Earths oxides (REO)
+  - name: Bastnaesite ore mining and REO production in China/Sichuan
+    reference_product: REO
+  - name: Bastnaesite ore mining and REO production in the US/Mt. Pass
+    reference_product: REO
+  - name: Bastnaesite-monazite ore mining and REO production in China/Bayan Obo
+    reference_product: REO
+  - name: Monazite ore mining in Australia/Mt. Weld and REO production in Malaysia
+    reference_product: REO
+  - name: REO production from ion-adsorption clays in China
+    reference_product: REO
+  reference_product: Rare Earths oxides (REO)
+  sheet: RE_Market_GLO
+  source_file: RE_LCIs_BW_Final_v3.xlsx
+  unit: kilogram
+Samarium (Sm) global market:
+  location: GLO
+  names:
+  - name: Samarium (Sm) global market
+    reference_product: Sm oxide (Sm2O3)
+  - name: Samarium oxide (Sm2O3) production in China/Sichuan
+    reference_product: Sm2O3
+  - name: Samarium oxide (Sm2O3) production in the US/Mt. Pass
+    reference_product: Sm2O3
+  - name: Samarium oxide (Sm2O3) production in China/Bayan Obo
+    reference_product: Sm2O3
+  - name: Samarium oxide (Sm2O3) production in Australia/Mt. Weld - Malaysia
+    reference_product: Sm2O3
+  - name: Samarium oxide (Sm2O3) production from ion-adsorption clays in China
+    reference_product: Sm2O3
+  reference_product: Sm oxide (Sm2O3)
+  sheet: RE_Market_GLO
+  source_file: RE_LCIs_BW_Final_v3.xlsx
+  unit: kilogram
+Selenium (Se) global market:
+  location: GLO
+  names:
+  - name: Selenium (Se) global market
+    reference_product: Refined Se
+  - name: Se recovery from Cu production in the US through Pyrometallurgy
+    reference_product: Refined Se
+  - name: Se recovery from Cu production in Sweden/Rönnskärsverken
+    reference_product: Refined Se
+  - name: Se production in China through Cu anode slime processing
+    reference_product: Refined Se
+  reference_product: Refined Se
+  sheet: Se_Market_GLO
+  source_file: Se_LCIs_BW_Final_v2.xlsx
+  unit: kilogram
+Silver (Ag) global market:
+  location: GLO
+  names:
+  - name: Silver (Ag) global market
+    reference_product: Refined Ag
+  - name: Ag production in China through Cu anode slime processing
+    reference_product: Refined Ag
+  - name: Ag recovery from Au production in Australia
+    reference_product: Refined Ag
+  - name: Ag recovery from Cu production in Sweden/Rönnskärsverken
+    reference_product: Refined Ag
+  - name: Ag recovery from Pb/Zn production in Canada/Peru/Chile/the US
+    reference_product: Refined Ag
+  reference_product: Refined Ag
+  sheet: Ag_Market_GLO
+  source_file: Ag_LCIs_BW_Final_v2.xlsx
+  unit: kilogram
+Strontium (Sr) global market:
+  location: GLO
+  names:
+  - name: Strontium (Sr) global market
+    reference_product: SrCO3
+  - name: Celestite ore mining and SrCO3 production worldwide
+    reference_product: SrCO3
+  reference_product: SrCO3
+  sheet: Sr_Market_GLO
+  source_file: Sr_LCIs_BW_Final_v1.xlsx
+  unit: kilogram
+Tellurium (Te) global market:
+  location: GLO
+  names:
+  - name: Tellurium (Te) global market
+    reference_product: CuTe
+  - name: Te production in China through Cu anode slime processing
+    reference_product: CuTe
+  - name: Te recovery from Cu production in Sweden/Rönnskärsverken
+    reference_product: CuTe
+  reference_product: CuTe
+  sheet: Te_Market_GLO
+  source_file: Te_LCIs_BW_Final_v2.xlsx
+  unit: kilogram
+Terbium (Tb) global market:
+  location: GLO
+  names:
+  - name: Terbium (Tb) global market
+    reference_product: Tb oxide (Tb4O7)
+  - name: Terbium oxide (Tb4O7) production in China/Bayan Obo
+    reference_product: Tb4O7
+  - name: Terbium oxide (Tb4O7) production in Australia/Mt. Weld - Malaysia
+    reference_product: Tb4O7
+  - name: Terbium oxide (Tb4O7) production from ion-adsorption clays in China
+    reference_product: Tb4O7
+  reference_product: Tb oxide (Tb4O7)
+  sheet: RE_Market_GLO
+  source_file: RE_LCIs_BW_Final_v3.xlsx
+  unit: kilogram
+Thallium (Tl) global market:
+  location: GLO
+  names:
+  - name: Thallium (Tl) global market
+    reference_product: Tl
+  - name: Tl recovery from Zn production
+    reference_product: Tl
+  reference_product: Tl
+  sheet: Tl_Market_GLO
+  source_file: Tl_LCIs_BW_Final_v1.xlsx
+  unit: kilogram
+Thulium (Tm) global market:
+  location: GLO
+  names:
+  - name: Thulium (Tm) global market
+    reference_product: Tm oxide (Tm2O3)
+  - name: Thulium oxide (Tm2O3) production in China/Bayan Obo
+    reference_product: Tm2O3
+  - name: Thulium oxide (Tm2O3) production from ion-adsorption clays in China
+    reference_product: Tm2O3
+  reference_product: Tm oxide (Tm2O3)
+  sheet: RE_Market_GLO
+  source_file: RE_LCIs_BW_Final_v3.xlsx
+  unit: kilogram
+Titanium (Ti) global market:
+  location: GLO
+  names:
+  - name: Titanium (Ti) global market
+    reference_product: Ti commodities
+  - name: Magnetite ore mining and TiO2 production in China through Sulfate route
+    reference_product: TiO2 pigment
+  - name: Magnetite ore mining and TiO2 production in China through Chloride route
+    reference_product: TiO2 pigment
+  - name: Ilmenite ore mining and Ti sponge production in China through Kroll process
+    reference_product: Ti sponge
+  - name: Ilmenite and rutile recovery from Zircon sand production in Australia/South Africa/Kenya/Senegal/USA
+    reference_product: Ti commodities (TiO2 & Ti sponge)
+  reference_product: Ti commodities
+  sheet: Ti_Market_GLO
+  source_file: Ti_LCIs_BW_Final_v2.xlsx
+  unit: kilogram
+Tungsten (W) global market:
+  location: GLO
+  names:
+  - name: Tungsten (W) global market
+    reference_product: W commodities
+  - name: W ore mining and WC production in China
+    reference_product: WC powder
+  - name: W ore mining in Canada and WC production in the US
+    reference_product: WC powder
+  - name: W ore mining and WC production in Europe
+    reference_product: WC
+  - name: APT production in Europe through hardmetal scrap recycling
+    reference_product: APT
+  reference_product: W commodities
+  sheet: W_Market_GLO
+  source_file: W_LCIs_BW_Final_v2.xlsx
+  unit: kilogram
+Vanadium (V) global market:
+  location: GLO
+  names:
+  - name: Vanadium (V) global market
+    reference_product: V2O5
+  - name: V2O5 production in China through Ca-roasting
+    reference_product: V2O5
+  - name: V2O5 production in China through Sub-Molten Salt Process
+    reference_product: V2O5
+  - name: VTM ore mining and V2O5 production in China
+    reference_product: V2O5
+  - name: VTM ore mining and V2O5 production in South Africa/Mapochs Mine
+    reference_product: V2O5
+  reference_product: V2O5
+  sheet: V_Market_GLO
+  source_file: V_LCIs_BW_Final_v1.xlsx
+  unit: kilogram
+Ytterbium (Yb) global market:
+  location: GLO
+  names:
+  - name: Ytterbium (Yb) global market
+    reference_product: Yb oxide (Yb2O3)
+  - name: Ytterbium oxide (Yb2O3) production in China/Bayan Obo
+    reference_product: Yb2O3
+  - name: Ytterbium oxide (Yb2O3) production from ion-adsorption clays in China
+    reference_product: Yb2O3
+  reference_product: Yb oxide (Yb2O3)
+  sheet: RE_Market_GLO
+  source_file: RE_LCIs_BW_Final_v3.xlsx
+  unit: kilogram
+Yttrium (Y) global market:
+  location: GLO
+  names:
+  - name: Yttrium (Y) global market
+    reference_product: Y oxide (Y2O3)
+  - name: Yttrium oxide (Y2O3) production in China/Sichuan
+    reference_product: Y2O3
+  - name: Yttrium oxide (Y2O3) production in the US/Mt. Pass
+    reference_product: Y2O3
+  - name: Yttrium oxide (Y2O3) production in China/Bayan Obo
+    reference_product: Y2O3
+  - name: Yttrium oxide (Y2O3) production from ion-adsorption clays in China
+    reference_product: Y2O3
+  reference_product: Y oxide (Y2O3)
+  sheet: RE_Market_GLO
+  source_file: RE_LCIs_BW_Final_v3.xlsx
+  unit: kilogram
+Zinc (Zn) global market:
+  location: GLO
+  names:
+  - name: Zinc (Zn) global market
+    reference_product: Zn commodities
+  - name: Zn ore mining and Zn production in China/Jiangxi through Hydrometallurgy
+    reference_product: Refined Zn
+  - name: Zn ore mining in China/Guangdong and Zn production in China/Yangtze through Hydrometallurgy
+    reference_product: Refined Zn
+  - name: Zn ore mining and Zn production in China through Smelting
+    reference_product: Refined Zn
+  - name: Pb/Zn ore mining and Pb/Zn production in Canada/Peru/Chile/the US
+    reference_product: Refined Zn
+  - name: ZnO2 recovery from Cu ore mining in Sweden/Aitik and Cu production in Sweden/Rönnskärsverken
+    reference_product: ZnO2
+  reference_product: Zn commodities
+  sheet: Zn_Market_GLO
+  source_file: Zn_LCIs_BW_Final_v2.xlsx
+  unit: kilogram
+Zirconium (Zr) global market:
+  location: GLO
+  names:
+  - name: Zirconium (Zr) global market
+    reference_product: Zircon sand
+  - name: Zircon sand production in Australia/South Africa/Kenya/Senegal/USA
+    reference_product: Zircon sand
+  reference_product: Zircon sand
+  sheet: Zr_Market_GLO
+  source_file: Zr_LCIs_BW_Final_v1.xlsx
+  unit: kilogram
