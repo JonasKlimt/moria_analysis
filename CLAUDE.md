@@ -13,9 +13,13 @@ It stitches together three layers, each with its own upstream source:
    [`simpl_minerals`](https://github.com/JonasKlimt/simpl_minerals) (a pip dependency from GitHub,
    developed in the sibling `../simpl_minerals/` folder), which turns the parameter table into *one*
    foreground superstructure database plus a scenario difference file (SDF).
-3. **Parameter projections** — logistic diffusion curves, linear efficiency trajectories and
-   ore-grade decline scenarios. Standalone; the ore-grade inputs come from the sibling
-   `../ore_grade/` repo. **Not wired into the LCA calculations** — the LCA reads
+3. **Parameter projections** — technology diffusion rates, linear efficiency trajectories and
+   ore-grade decline scenarios. Diffusion rates are *not* modelled here: they are taken verbatim
+   from the SI excel `data/parameters/technology_diffusion_assumptions/SI2_parameter_assumptions.xlsx`
+   (sheet `S2.2 Parameter scenarios`) by `extract_diffusion_rates.py`, which writes
+   `technology_diffusion_rates.csv` *and* the diffusion rows of `parameter_assumptions.xlsx` (the
+   table the LCA reads). The ore-grade inputs come from the sibling `../ore_grade/` repo. The
+   efficiency and ore-grade projections are **not wired into the LCA calculations** — the LCA reads
    `parameter_assumptions.xlsx` directly.
 
 ## Environment and commands
@@ -24,8 +28,12 @@ Use the **`premise_bw25`** conda environment (Python 3.11.13) — the environmen
 were produced with, and the only one with the full Brightway + matplotlib stack. `pyproject.toml`
 pins every version; `pip install -e ".[notebooks]"` installs dependencies only.
 
-There are no tests, no linter and no build step. The two runnable scripts are self-checking and fail
-loudly:
+There are no tests, no linter and no build step. The three runnable scripts are self-checking and
+fail loudly:
+
+```bash
+conda run -n premise_bw25 python analysis/utils/extract_diffusion_rates.py
+```
 
 ```bash
 conda run -n premise_bw25 python analysis/utils/parameter_projections.py
@@ -35,8 +43,11 @@ conda run -n premise_bw25 python analysis/utils/parameter_projections.py
 conda run -n premise_bw25 python analysis/utils/extract_market_activity_names.py
 ```
 
-The first refits the diffusion curves and rewrites the projection tables and figures (runs
-`self_check` / `self_check_efficiency` on every execution). The second regenerates
+The first re-extracts the diffusion rates from the SI excel into the CSV and into
+`parameter_assumptions.xlsx` (idempotent; the Excel-name → parameter-row/lever mapping is
+`config.DIFFUSION_TECHNOLOGIES`) — rerun notebooks 03/04 afterwards. The second rewrites the
+projection figures and the efficiency table (runs `check_diffusion_rates` / `self_check_efficiency`
+on every execution). The third regenerates
 `data/inventories_Lai_et_al_2026/market_activity_names.yml` from the inventory Excels — needed only
 when the inventories change.
 
@@ -57,8 +68,8 @@ plotting without re-running anything** — that is the normal working mode.
 | `01_create_bw_bg_dbs.ipynb` | Brightway project, ecoinvent import, premise background superstructure DB + background SDF, premise GWP method |
 | `02_create_bw_fg_db.ipynb` | all `data/inventories_Lai_et_al_2026/*.xlsx` merged into one foreground DB (`cfg.FG_DB`), codes de-duplicated and exchanges relinked |
 | `03_run_simpl_minerals.ipynb` | `parametrize_inventories(..., superstructure=True)` → `cfg.SUPERSTRUCTURE_DB` + foreground SDF |
-| `04_superstructure_lca.ipynb` | `run_superstructure_lca_combined` over `cfg.SCENARIO_COMBINATIONS` → the two result CSVs |
-| `05b_plot_route_contributions.ipynb` | contribution timeseries, per-market figures, parameter-effect figures |
+| `04_superstructure_lca.ipynb` | `run_superstructure_lca_combined` over `cfg.SCENARIO_COMBINATIONS` → totals CSV + contributions Parquet |
+| `05b_plot_route_contributions.ipynb` | contribution timeseries and per-market figures for every impact category, parameter-effect figures |
 
 `03_run_simpl_minerals.ipynb` and `05b_plot_route_contributions.ipynb` replaced the earlier
 `03_run_superstructure_mode.ipynb` and `05_plot_results.ipynb`; the old names survive only in git
@@ -80,6 +91,18 @@ Two things to know before touching it:
 - Overlays are cached per `(layer, column)` and reused across combinations; the expensive part is the
   re-factorisation per combination, not building overlays.
 - The background SDF goes through `net_self_loops()` first — a premise self-loop fix. Don't drop it.
+
+### Contributions are first-tier with an aggregated foreground
+
+The "box" is every activity of `cfg.SUPERSTRUCTURE_DB` that also exists in `cfg.FG_DB` (matched on
+name, reference product, location — the superstructure export re-codes activities); the
+simpl_minerals additional inventories are outside it on purpose, so a lever technology is one input.
+`build_box_ids` raises on any out-of-box activity that is not an additional inventory. Per scenario,
+`_method_vectors` does one transposed solve per method for λ = cB·A⁻¹; per functional unit every
+exchange crossing the box boundary becomes a row (input: amount × consumer supply × λ; biosphere
+flow: amount × supply × CF), kept per consuming box activity. `_score_scenario` raises if the rows
+don't sum to the score — that would mean a background activity buys from the box. The README section
+"Contribution analysis (first tier)" explains the maths for readers.
 
 ## `analysis/config.py` is the single source of truth
 
@@ -116,11 +139,16 @@ reference product only where the name is ambiguous among those actually run — 
 ## Result schema
 
 - `superstructure_bg_fg_lca_results.csv`: `scenario_bg, scenario_fg, functional_unit, impact_category, score`
-- `superstructure_bg_fg_contributions.csv`: the same keys plus `reference_product, contribution_score, contribution_share_pct`
+- `superstructure_bg_fg_contributions.parquet` (`cfg.RESULTS_CONTRIB_PARQUET`, categorical text columns):
+  the same keys plus `consumer, consumer_product, consumer_location, consumer_supply, exchange_type
+  (technosphere|biosphere|other), input_name, reference_product, input_location, contribution_score,
+  contribution_share_pct` — see `superstructure_lca.CONTRIBUTION_COLUMNS`
 
 `scenario_fg` is empty for the background-only baseline row of each background scenario — that row is
-the denominator for every relative-change figure. Contributions below `contrib_min_share` (1%) are
-folded into an `"other"` row, which `classify_product` maps to the `others` group.
+the denominator for every relative-change figure. Contributions below `contrib_min_share` (0.25% in
+notebook 04) are folded into one `"other"` row per consumer, which `classify_contribution` maps to
+the `Other` group. Summing over `consumer` gives the combined first tier; `contribution_tables(...,
+consumer=...)` gives one stage.
 
 ## Figures
 
@@ -133,11 +161,27 @@ locations. Canvas sizes are fixed in mm under constrained layout; adjust the mm 
 the figure size.
 
 Contribution-group membership, order, colours and the parameter grouping/labels/thresholds are all
-tables in `plot_style.py`, read by `plotting.py`. Add a group there, not in the plotting function.
+tables in `plot_style.py`, read by the plotting modules. Add a group there, not in the plotting function.
+Contribution groups are two tables: `CONTRIBUTION_GROUPS` (the legend name itself, family, colour —
+in stacking order) and `CONTRIBUTION_KEYWORDS` (substring rules on the input's reference product,
+in *matching precedence*, which deliberately differs from the display order; a group may appear
+twice so specific names beat generic keywords). Biosphere rows are always the "Direct emissions"
+group; `IMPACT_CATEGORY_PLOT_LABELS` only relabels it per category ("Direct land use"), next to
+the category's axis label. A new impact category needs an entry there and in
+`IMPACT_CATEGORY_ABBREV` — `plotting.impact_categories()` raises otherwise.
+After changing keywords, re-classify every input product and look for substring accidents
+("dust" once caught "industrial").
 Note `_diverging_stack`: positive layers stack up from zero and negative ones down, because a plain
-`stackplot` paints positives over negatives (several levers produce avoided burden).
+`stackplot` paints positives over negatives (several levers produce avoided burden). Negative parts
+of every group are hatched (`ps.NEGATIVE_HATCH`, white, drawn as a separate hatch-only overlay so the
+fill keeps its seam-closing edge), and the legend's line row carries a hatched swatch explaining it.
 
-`plotting.py` is ~1100 lines and carries a `TODO` to split it per plot type.
+Plotting code is split per plot type: `plot_contribution.py` (contribution timeseries; figures go to
+`cfg.contribution_fig_dir(<abbrev>)`, i.e. `results/figures/contribution_over_time/<abbrev>/` plus
+its `all/` subfolder), `plot_parameter_effects.py`, and the shared helpers in `plotting.py`
+(functional units, `pa_background`, `impact_categories`).
+
+Python utils are formatted with black, line length 110 (`[tool.black]` in `pyproject.toml`).
 
 ## Data that is not in git
 

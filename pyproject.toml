@@ -55,3 +55,6 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = []
+
+[tool.black]
+line-length = 110

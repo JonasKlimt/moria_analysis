@@ -12,6 +12,7 @@ Publication rules (scientific-figure-design standard, target journal ES&T):
 ES&T's minimum line weight is 0.5 pt, so grid and minor ticks use 0.5 pt instead of the general
 0.3/0.4 pt of the standard style.
 """
+
 from __future__ import annotations
 
 import matplotlib as mpl
@@ -19,10 +20,10 @@ import matplotlib as mpl
 # --------------------------------------------------------------------------------------------
 # Canvas
 # --------------------------------------------------------------------------------------------
-EST_DOUBLE_MM = 177.8     # ES&T double column (7 in); verified Aug 2026 -- re-check Guide for Authors
+EST_DOUBLE_MM = 177.8  # ES&T double column (7 in); verified Aug 2026 -- re-check Guide for Authors
 EST_SINGLE_MM = 84.7
-EST_MAX_HEIGHT_MM = 233   # includes the caption (~12 pt per caption line)
-MIN_LINE_PT = 0.5         # ES&T minimum line weight
+EST_MAX_HEIGHT_MM = 233  # includes the caption (~12 pt per caption line)
+MIN_LINE_PT = 0.5  # ES&T minimum line weight
 
 
 def mm_to_inch(mm: float) -> float:
@@ -95,7 +96,7 @@ STYLE_RC = {
     "savefig.transparent": False,
     "savefig.bbox": "standard",
     "figure.constrained_layout.use": True,
-    "figure.constrained_layout.w_pad": 0.0787,   # ~2 mm
+    "figure.constrained_layout.w_pad": 0.0787,  # ~2 mm
     "figure.constrained_layout.h_pad": 0.0787,
     "figure.constrained_layout.wspace": 0.02,
     "figure.constrained_layout.hspace": 0.02,
@@ -111,98 +112,271 @@ def apply_style() -> None:
 
 
 # --------------------------------------------------------------------------------------------
-# Contribution groups: reference-product keywords, labels and colours
+# Contribution groups (first-tier contributions): names, families, colours and keywords
 # --------------------------------------------------------------------------------------------
-# Keywords are matched against the contributing activity's reference product, in this order,
-# first match wins (see plotting.classify_product). Same keywords as notebook 5's
-# PATHWAY_CATEGORY_GROUPING.
-#
-# Biomass/forestry inputs (biobased reductant lever) carry large NEGATIVE contributions under
-# the GWP method's biogenic-CO2 accounting (uptake credited here, release attributed elsewhere),
-# so they stay a separate group.
+# A contribution row is one exchange crossing the foreground "box" (see superstructure_lca.py):
+# a technosphere input, classified by its reference product with the keywords below, or a direct
+# biosphere flow, which is always "Direct emissions". The group name is exactly what the legend
+# shows.
 
-# TODO: combine the dict below into the list so that only one is required
-CONTRIBUTION_GROUP_KEYWORDS = [
-    ("electricity",      ["electricity"]),
-    ("diesel",           ["diesel", "gas oil", "gasoil"]),
-    ("coke_coal",        ["coke", "coal", "lignite"]),
-    ("biomass",          ["forest residue", "biogas", "wood chips", "sawlog", "veneer log",
-                          "rapeseed", "cleft timber", "slab and siding", "pulpwood",
-                          "soybean", "sawnwood", "fruit", "pulp", "coconut"]),
-    ("heat",             ["heat", "steam", "natural gas", "fuel oil", "heavy fuel",
-                          "sweet gas", "gas turbine", "petroleum", "pitch"]),
-    ("direct_emissions", ["al", "aluminium", "co", "cobalt", "cu", "copper", "au", "gold", "pb", "lead",
-                          "zn", "zinc", "ni", "nickel", "mn", "manganese", "li", "lithium",
-                          "concentrate", "ore", "uranium", "blasting", "excavation"]),
-    ("materials",        ["oxide", "sodium", "ethylene", "clinker", "quicklime", "lime",
-                          "sulfur", "sulphur", "nitric acid", "ammonia", "acid", "hydroxide",
-                          "hydrogen", "carbonate", "chloride", "calcium", "reagent", "material",
-                          "oxygen", "ammonium", "nitrogen", "soda ash", "chlorine", "methanol",
-                          "water, deion", "nylon", "aniline", "urea", "propylene",
-                          "acrylonitrile", "bisphenol", "carbon black", "glass", "silicon",
-                          "carbon disulfide", "magnesium",
-                          "gravel", "sand", "plastic", "barite", "mercury"]),
-    ("tailings_waste",   ["tailings", "slag", "waste", "sludge",
-                          "overburden", "tailing", "wood ash", "redmud"]),
-    ("transport",        ["transport", "freight", "lorry", "truck", "ship", "vessel",
-                          "rail", "train", "barge", "pipeline"]),
-    ("infrastructure",   ["iron", "steel", "concrete", "cement",
-                          "construction", "road", "well",
-                          "infrastructure", "factory",
-                          "brick"]),
+DIRECT_EMISSIONS_GROUP = "Direct emissions"
+OTHER_GROUP = "Other"  # unmatched inputs and the below-cutoff "other" rows
+
+# (group name, legend family, colour). The legend shows one column per family, in this order, and
+# the areas are stacked away from the zero line in the same order (legend read column by column,
+# top left to bottom right). Colours: navy family = electricity, orange family = fuels, teal-green
+# = direct emissions, purple family = materials, warm grey family = other. The teal-green #35828D
+# replaces the Leiden green #4D781F, which collides with the orange family under red-green CVD, and
+# the periwinkle #8595FF is the light member of the navy family; all 12 colours clear CAM02-UCS
+# deltaE 15 under deuteranomaly, protanomaly and tritanomaly (skill check_cvd.py), so no hatching is
+# needed.
+CONTRIBUTION_GROUPS = [
+    ("Electricity", "Electricity", "#001157"),  # navy
+    ("Compressed air", "Electricity", "#8595FF"),  # navy family, light
+    ("Steam", "Fuels", "#853000"),  # orange family, dark
+    ("Diesel", "Fuels", "#FF7729"),  # orange family, mid
+    ("Heat", "Fuels", "#FFC8A8"),  # orange family, light
+    ("Chemicals", "Materials", "#5C2F9D"),  # purple family, dark
+    ("Reductants", "Materials", "#895ACE"),  # purple family, mid
+    ("Other materials", "Materials", "#CAB4E9"),  # purple family, light
+    (DIRECT_EMISSIONS_GROUP, "Emissions", "#35828D"),  # teal-green
+    ("Tailings & Waste", "Other", "#24221F"),  # warm grey family, dark
+    ("Equipment & Infrastructure", "Other", "#625F55"),  # warm grey family, mid
+    (OTHER_GROUP, "Other", "#979287"),  # warm grey family, light
 ]
-
-CONTRIBUTION_GROUP_LABELS = {
-    "electricity":      "Electricity",
-    "biomass":          "Biomass",
-    "coke_coal":        "Coke and coal",
-    "diesel":           "Diesel",
-    "heat":             "Heat",
-    "direct_emissions": "Direct emissions",
-    "materials":        "Materials",
-    "tailings_waste":   "Tailings and waste",
-    "transport":        "Transport",
-    "infrastructure":   "Infrastructure",
-    "others":           "Others",
-}
-
-# Shade families: hue = family, lightness = member (dark member first). The Leiden bases are
-# navy #001158, orange #BE4500, purple #6433AB, warm grey #524F47 and green #4D781F. HLS lightness
-# of each member was tuned so the 10 non-biomass colours stay separable under simulated
-# deuteranomaly, protanomaly and tritanomaly (worst CAM02-UCS deltaE 15.2, skill check_cvd.py).
-# Biomass is hatched as redundant encoding: its green collides with the orange family under
-# red-green CVD (deltaE 10.8), and it is the largest negative (below-zero) contribution.
+CONTRIBUTION_GROUP_COLORS = {name: colour for name, _, colour in CONTRIBUTION_GROUPS}
 CONTRIBUTION_FAMILIES = [
-    ("Electricity, biomass",    ["electricity", "biomass"]),
-    ("Fossil fuels, heat",      ["coke_coal", "diesel", "heat"]),
-    ("Process",                 ["direct_emissions", "materials", "tailings_waste"]),
-    ("Transport, other",        ["transport", "infrastructure", "others"]),
+    (family, [name for name, fam, _ in CONTRIBUTION_GROUPS if fam == family])
+    for family in dict.fromkeys(fam for _, fam, _ in CONTRIBUTION_GROUPS)
 ]
+# Stacking order = legend reading order, so derived from the families rather than listed twice.
+CONTRIBUTION_GROUP_ORDER = [name for _, members in CONTRIBUTION_FAMILIES for name in members]
 
-CONTRIBUTION_GROUP_COLORS = {
-    "electricity":      "#001157",   # navy
-    "biomass":          "#4D781F",   # green (hatched)
-    "coke_coal":        "#853000",   # orange family, dark
-    "diesel":           "#FF7729",   # orange family, mid
-    "heat":             "#FFC8A8",   # orange family, light
-    "direct_emissions": "#5C2F9D",   # purple family, dark
-    "materials":        "#895ACE",   # purple family, mid
-    "tailings_waste":   "#CAB4E9",   # purple family, light
-    "transport":        "#24221F",   # warm grey family, dark
-    "infrastructure":   "#625F55",   # warm grey family, mid
-    "others":           "#979287",   # warm grey family, light
-}
-
-CONTRIBUTION_GROUP_HATCHES = {"biomass": "////"}
+# Negative (below-zero) parts of every group are hatched on top of their colour, so avoided burdens
+# and credits read as such whatever their group. The hatch line weight is ``hatch.linewidth`` above.
+NEGATIVE_HATCH = "////"
 HATCH_COLOR = "white"
+NEGATIVE_LEGEND_FACE = "#8C8C8C"  # neutral swatch for the legend entry explaining the hatch
 
-# Stacking order away from zero (first = closest to the zero line): families in the order above,
-# dark member first within each family.
-CONTRIBUTION_GROUP_ORDER = [g for _, members in CONTRIBUTION_FAMILIES for g in members]
+# Keyword precedence for technosphere inputs: (group, substrings of the lower-cased reference
+# product), checked top to bottom, first match wins; anything unmatched is OTHER_GROUP (e.g. water
+# inputs). This order is deliberately NOT the display order -- a group may appear more than once
+# so that specific names are caught before a generic keyword of another group would take them
+# (e.g. "soda ash" before " ash", "petroleum coke" before "petroleum", "limestone" before "lime",
+# "anode slime" before "lime"). Keywords are plain substrings, so short ones are guarded: " dust"
+# with a leading space keeps "industrial" out of Tailings & Waste.
+# Checked against every ecoinvent input of the Lai inventories and the simpl_minerals additional
+# inventories.
+CONTRIBUTION_KEYWORDS = [
+    # specific names first
+    ("Chemicals", ["soda ash", "activated silica", "calcium carbide", "polyacrylamide"]),
+    ("Reductants", ["petroleum coke"]),
+    ("Equipment & Infrastructure", ["metal smelter", "infrastructure"]),
+    (
+        "Other materials",
+        [
+            "titania slag",
+            "limestone",
+            "pitch",
+            "coal tar",
+            "concentrate",
+            "ferro",
+            "anode slime",
+            "basalt",
+            "poly",
+        ],
+    ),
+    ("Heat", ["refinery gas", "petroleum"]),
+    ("Diesel", ["burned in building machine", "burned in machinery"]),
+    # then by group
+    ("Compressed air", ["compressed air"]),
+    ("Steam", ["steam"]),
+    (
+        "Equipment & Infrastructure",
+        [
+            "battery electric building machine",
+            "transport",
+            "infrastructure",
+            "building, ",
+            "factory",
+            "plant",
+            "road",
+            "industrial machine",
+            "conveyor belt",
+            "pump station",
+            "network",
+            "converter",
+            "facility",
+            "quarry",
+            "module",
+            "recultivation",
+            "cement",
+            "concrete",
+        ],
+    ),
+    (
+        "Tailings & Waste",
+        [
+            "tailing",
+            "overburden",
+            "waste",
+            "slag",
+            "sludge",
+            "redmud",
+            "dross",
+            " dust",
+            "spent",
+            " ash",
+            "residue",
+            "leachate",
+            "landfill",
+            "process-specific burdens",
+            "used ",
+        ],
+    ),
+    ("Electricity", ["electricity", "rock crushing"]),
+    ("Diesel", ["diesel", "gas oil", "machine operation", "excavation", "petrol"]),
+    (
+        "Heat",
+        [
+            "heat",
+            "natural gas",
+            "fuel oil",
+            "kerosene",
+            "coal gas",
+            "synthetic gas",
+            "propane",
+            "burned in gas turbine",
+        ],
+    ),
+    ("Reductants", ["coke", "coal", "charcoal", "biocarbon", "wood chips"]),
+    (
+        "Chemicals",
+        [
+            "acid",
+            "hydroxide",
+            "sodium",
+            "chloride",
+            "sulfate",
+            "sulfide",
+            "sulfite",
+            "sulfonate",
+            "carbonate",
+            "acetate",
+            "ammonia",
+            "ammonium",
+            "chlorine",
+            "oxygen",
+            "nitrogen",
+            "argon",
+            "hydrogen",
+            "sulfur",
+            "lime",
+            "chemical, ",
+            "xanthate",
+            "polyacrylamide",
+            "cyanide",
+            "peroxide",
+            "carbamate",
+            "fluoride",
+            "cryolite",
+            "activated carbon",
+            "carbon black",
+            "borax",
+            "borates",
+            "silicate",
+            "starch",
+            "amine",
+            "surfactant",
+            "hexane",
+            "toluene",
+            "benzene",
+            "formaldehyde",
+            "methanol",
+            "isopropanol",
+            "aniline",
+            "propylene",
+            "acetylene",
+            "naphtha",
+            "edta",
+            "dodecanol",
+            "fatty",
+            "tallow",
+            "vegetable oil",
+            "carbon monoxide",
+            "carbon dioxide",
+            "neutralising agent",
+            "thiocyanate",
+            "thiosulfate",
+            "phosph",
+            "potash",
+            "salt",
+            "magnesium oxide",
+            "titanium tetrachloride",
+        ],
+    ),
+    (
+        "Other materials",
+        [
+            "anode",
+            "cathode",
+            "electrode",
+            "explosive",
+            "blasting",
+            "refractory",
+            "steel",
+            "iron",
+            "ferr",
+            "scrap",
+            "ore",
+            "concentrate",
+            "sand",
+            "gravel",
+            "dolomite",
+            "bentonite",
+            "clay",
+            "fluorspar",
+            "barite",
+            "gypsum",
+            "basalt",
+            "magnetite",
+            "ilmenite",
+            "asbestos",
+            "poly",
+            "rubber",
+            "elastomer",
+            "oil",
+            "wax",
+            "paraffin",
+            "graphite",
+            "adhesive",
+            "filler",
+            "asphalt",
+            "board",
+            "timber",
+            "extrusion",
+            "sheet rolling",
+            "aluminium",
+            "copper",
+            "zinc",
+            "lead",
+            "nickel",
+            "cobalt",
+            "magnesium",
+            "manganese",
+            "silicon",
+            "titanium",
+            "tungsten",
+            "selenium",
+            "mercury",
+            "feni",
+        ],
+    ),
+]
 
 # Total-score lines drawn over the stacks.
-TOTAL_LINE = {"color": "black", "linestyle": (0, (4, 2)), "linewidth": 0.8}   # dashed total score
-NET_LINE = {"color": "black", "linestyle": (0, (1, 1.2)), "linewidth": 1.0}   # dotted net GWP of the stack
+TOTAL_LINE = {"color": "black", "linestyle": (0, (4, 2)), "linewidth": 0.8}  # dashed total score
+NET_LINE = {"color": "black", "linestyle": (0, (1, 1.2)), "linewidth": 1.0}  # dotted net GWP of the stack
 # Grid drawn on top of the stacked areas: mid-grey at 40 % opacity looks like the light grey grid on
 # white (~#CCCCCC) and stays visible as a lighter line on dark fills / darker line on pale fills.
 GRID_OVERLAY = {"color": "#7F7F7F", "alpha": 0.4, "linewidth": MIN_LINE_PT}
@@ -222,17 +396,69 @@ IMPACT_CATEGORY_ABBREV = {
     "acidification": "Acid",
 }
 
+# Contribution-over-time figures (05b), per impact category: y-axis label, the short name in the
+# net-score legend lines ("net <short> (all parameters)"), and the legend family header and name of
+# the direct biosphere group -- only its label changes, colour and stack position stay those of
+# DIRECT_EMISSIONS_GROUP. Units as registered in the Brightway project (the EF soil quality index is
+# dimensionless, shown as "Pt"). "m³" is a unicode glyph; Arial has no superscript plus, so "H$^+$"
+# is mathtext, pulled back with $\!$ against the gap Arial metrics leave before "-eq".
+IMPACT_CATEGORY_PLOT_LABELS = {
+    "GWP 100a, incl. H and bio CO2": {
+        "axis": "Climate change impact (kg CO$_2$-eq per kg)",
+        "short": "climate change",
+        "direct_family": "Emissions",
+        "direct_group": "Direct emissions",
+    },
+    "land use": {
+        "axis": "Soil quality index (Pt per kg)",
+        "short": "land use",
+        "direct_family": "Land use",
+        "direct_group": "Direct land use",
+    },
+    "water use": {
+        "axis": "Water use (m³ world-eq deprived per kg)",
+        "short": "water use",
+        "direct_family": "Water use",
+        "direct_group": "Direct water use",
+    },
+    "ecotoxicity: freshwater": {
+        "axis": "Freshwater ecotoxicity (CTUe per kg)",
+        "short": "ecotoxicity",
+        "direct_family": "Emissions",
+        "direct_group": "Direct emissions",
+    },
+    "acidification": {
+        "axis": "Acidification (mol H$^{+}$$\!$-eq per kg)",
+        "short": "acidification",
+        "direct_family": "Emissions",
+        "direct_group": "Direct emissions",
+    },
+}
+
 # The 14 single-lever parameters (config.SINGLE_LEVER_TECHS) plus "ore grade", grouped by theme
 # and in panel order (left-to-right, top-to-bottom in the 5x3 grid).
 PARAMETER_EFFECTS_GROUPS = [
-    ("Energy supply", [
-        "mine electrification", "equipment electrification", "low T heat electrification",
-        "high T heat via H2", "on-site renewable energy", "biobased reductant",
-    ]),
+    (
+        "Energy supply",
+        [
+            "mine electrification",
+            "equipment electrification",
+            "low T heat electrification",
+            "high T heat via H2",
+            "on-site renewable energy",
+            "biobased reductant",
+        ],
+    ),
     ("Efficiency", ["energy efficiency", "material efficiency", "recovery efficiency"]),
-    ("Tailings and water", [
-        "tailings bioleaching", "tailings backfilling", "water circularity", "water source",
-    ]),
+    (
+        "Tailings and water",
+        [
+            "tailings bioleaching",
+            "tailings backfilling",
+            "water circularity",
+            "water source",
+        ],
+    ),
     ("Ore grade", ["ore grade"]),
 ]
 PARAMETER_EFFECTS_ORDER = [p for _, members in PARAMETER_EFFECTS_GROUPS for p in members]
@@ -262,12 +488,13 @@ PARAMETER_EFFECTS_THRESHOLD_PCT = 0.1
 # Symmetric-log y-axis: linear inside +-SYMLOG_LINTHRESH, logarithmic beyond.
 PARAMETER_EFFECTS_LINTHRESH = 1.0
 
-def _tint(hex_color: str, amount: float) -> str:
+
+def tint(hex_color: str, amount: float) -> str:
     """Blend ``hex_color`` toward white by ``amount`` (0 = the colour itself, 1 = white). Used
     instead of an HLS lightness ramp: some of the Leiden hues (teal in particular) sit at very
     high HLS saturation, so raising lightness alone shoots straight to a neon tint; blending
     toward white in RGB keeps the ramp looking like consistent tints of the same paint."""
-    r, g, b = (int(hex_color.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
+    r, g, b = (int(hex_color.lstrip("#")[i : i + 2], 16) for i in (0, 2, 4))
     r, g, b = (c + (255 - c) * amount for c in (r, g, b))
     return "#{:02X}{:02X}{:02X}".format(*(round(c) for c in (r, g, b)))
 
@@ -279,20 +506,20 @@ def _tint(hex_color: str, amount: float) -> str:
 # hue is a welcome redundant cue on top of position, not the sole carrier.
 PARAMETER_EFFECTS_CASE_ORDER = ["low", "med", "high"]
 PARAMETER_EFFECTS_CATEGORY_HUES = {
-    "CC":     "#007679",   # teal
-    "LU":     "#BE4500",   # science orange
-    "WU":     "#001158",   # navy
-    "EcoTox": "#6433AB",   # purple
-    "Acid":   "#524F47",   # warm grey
+    "CC": "#007679",  # teal
+    "LU": "#BE4500",  # science orange
+    "WU": "#001158",  # navy
+    "EcoTox": "#6433AB",  # purple
+    "Acid": "#524F47",  # warm grey
 }
 
 # Ambition is drawn as a low-to-high *range* (a floating bar with a median tick), not as three
 # separately coloured cases -- so only one colour per category is needed, at low alpha for the
 # per-route context dots and full opacity for the summary bar.
-PARAMETER_EFFECTS_CONTEXT_DOT_ALPHA = 0.35   # faint background layer: individual routes, all cases pooled
-PARAMETER_EFFECTS_DOT_SIZE = 2.4             # pt^2 marker area (plt.scatter's s=)
-PARAMETER_EFFECTS_STRIP_MAX_HALFWIDTH = 0.36   # jitter half-width at 100% of routes affected (one
-                                                # lane per category now, not three side by side)
+PARAMETER_EFFECTS_CONTEXT_DOT_ALPHA = 0.35  # faint background layer: individual routes, all cases pooled
+PARAMETER_EFFECTS_DOT_SIZE = 2.4  # pt^2 marker area (plt.scatter's s=)
+PARAMETER_EFFECTS_STRIP_MAX_HALFWIDTH = 0.36  # jitter half-width at 100% of routes affected (one
+# lane per category now, not three side by side)
 # Each point is jittered sideways by local density (a "sina" plot: violin-shaped spread without
 # committing to a KDE outline), which by itself has the same per-column normalization problem as
 # matplotlib's violinplot -- the densest point in *any* column reaches the same max half-width, so
@@ -300,7 +527,7 @@ PARAMETER_EFFECTS_STRIP_MAX_HALFWIDTH = 0.36   # jitter half-width at 100% of ro
 # Scaling the max half-width by the share of routes actually affected (>=
 # PARAMETER_EFFECTS_THRESHOLD_PCT) restores that comparison; the floor keeps a 0%-affected column
 # visible as a narrow band rather than collapsing it to a single vertical line.
-PARAMETER_EFFECTS_STRIP_WIDTH_FLOOR = 0.12     # fraction of the max half-width at 0% affected
+PARAMETER_EFFECTS_STRIP_WIDTH_FLOOR = 0.12  # fraction of the max half-width at 0% affected
 # Figure 2's tornado rows pack 5 categories into one row 0.18 apart (vs. a full unit apart in
 # Figure 1), so its context-dot jitter needs its own, much narrower, max half-width -- reusing
 # Figure 1's would spill dots from one category's sub-row into its neighbour's.
