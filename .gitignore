@@ -30,3 +30,6 @@ analysis/export/
 data/inventories_Lai_et_al_2026/*
 !data/inventories_Lai_et_al_2026/README.md
 !data/inventories_Lai_et_al_2026/market_activity_names.yml
+
+# --- large files  ----------------------------------------------------------------------------
+results/tables/lca_results/superstructure_bg_fg_lca_results.csv
