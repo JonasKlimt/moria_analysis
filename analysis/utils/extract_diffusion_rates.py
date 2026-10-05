@@ -1,22 +1,9 @@
 """Extract the annual technology diffusion rates from the supplementary-information excel.
 
-The diffusion rates are not computed in this repository: they are taken verbatim from sheet
-``config.DIFFUSION_SI_SHEET`` of ``config.DIFFUSION_SI_EXCEL``. That sheet holds one block per
-technology, side by side: the technology name in row 12, and from row 22 downwards the year
-followed (four columns further) by the low-, medium- and high-ambition diffusion rate.
-
-Running this script:
-
-    1. writes ``config.DIFFUSION_RATES_CSV`` -- one row per year, one column per
-       "<parameter> (low|med|high)", headed by a comment line naming the source excel;
-    2. writes the same numbers into ``config.PARAMETER_EXCEL`` (sheet "parameters"), the table the
-       LCA reads: the "default" column (2025 value), the "all parameters <year> (<case>)" columns
-       and the single-lever "<lever> 2050 (<case>)" columns, creating missing lever columns.
-
-Technology names are mapped to the parameter rows and lever names of the parameter excel through
-``config.DIFFUSION_TECHNOLOGIES``. Re-running is idempotent. Run in the premise_bw25 environment:
-
-    python analysis/utils/extract_diffusion_rates.py
+Reads sheet ``config.DIFFUSION_SI_SHEET`` of ``config.DIFFUSION_SI_EXCEL`` (no rates are modelled here)
+and writes ``config.DIFFUSION_RATES_CSV`` plus the diffusion rows of ``config.PARAMETER_EXCEL``, the
+table the LCA reads. Technology names map to parameter rows and levers through
+``config.DIFFUSION_TECHNOLOGIES``; re-running is idempotent.
 """
 
 from __future__ import annotations
@@ -29,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import openpyxl
 import pandas as pd
+from openpyxl.worksheet.worksheet import Worksheet
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import config as cfg
@@ -38,7 +26,11 @@ NAME_ROW = 12
 HEADER_ROW = 21
 FIRST_DATA_ROW = 22
 CASE_OFFSETS = {"low": 4, "med": 5, "high": 6}
-CASE_HEADERS = {"low": "Low-ambition", "med": "Medium-ambition", "high": "High-ambition"}
+CASE_HEADERS = {
+    "low": "Low-ambition",
+    "med": "Medium-ambition",
+    "high": "High-ambition",
+}
 
 START_YEAR = 2025
 END_YEAR = 2050
@@ -61,7 +53,7 @@ def rate_column(parameter: str, case: str) -> str:
     return f"{parameter} ({case})"
 
 
-def _read_block(ws, col: int) -> pd.DataFrame:
+def _read_block(ws: Worksheet, col: int) -> pd.DataFrame:
     """Read the annual low/med/high diffusion rates of the technology block starting at ``col``.
 
     Args:
@@ -180,20 +172,36 @@ def load_diffusion_rates(path: Path = cfg.DIFFUSION_RATES_CSV) -> pd.DataFrame:
     return wide
 
 
-def _header_map(ws) -> dict[str, int]:
-    """Map each header of row 1 to its 1-based column."""
+def _header_map(ws: Worksheet) -> dict[str, int]:
+    """Map each header of row 1 to its 1-based column.
+
+    Args:
+        ws: The "parameters" worksheet.
+
+    Returns:
+        Column per header.
+    """
     return {cell.value: cell.column for cell in ws[1] if cell.value is not None}
 
 
-def _row_map(ws, headers: dict[str, int]) -> dict[str, int]:
-    """Map each parameter name to its 1-based row."""
+def _row_map(ws: Worksheet, headers: dict[str, int]) -> dict[str, int]:
+    """Map each parameter name to its 1-based row.
+
+    Args:
+        ws: The "parameters" worksheet.
+        headers: Result of ``_header_map``.
+
+    Returns:
+        Row per parameter.
+    """
     col = headers["parameters"]
     return {ws.cell(r, col).value: r for r in range(2, ws.max_row + 1) if ws.cell(r, col).value is not None}
 
 
-def _add_lever_columns(ws, lever: str) -> None:
-    """Insert the three "<lever> 2050 (<case>)" columns before the first "ore grade" scenario
-    column, if they do not exist yet. Header styles are copied from the neighbouring header.
+def _add_lever_columns(ws: Worksheet, lever: str) -> None:
+    """Insert the three "<lever> 2050 (<case>)" columns before the first "ore grade" column.
+
+    Nothing happens if they exist already; header styles are copied from the neighbouring header.
 
     Args:
         ws: The "parameters" worksheet.
@@ -245,7 +253,11 @@ def update_parameter_excel(wide: pd.DataFrame, path: Path = cfg.PARAMETER_EXCEL)
         for header, match in pa_columns.items():
             if match:
                 year, case = int(match.group(1)), match.group(2)
-                ws.cell(row, headers[header], float(by_year.loc[year, rate_column(parameter, case)]))
+                ws.cell(
+                    row,
+                    headers[header],
+                    float(by_year.loc[year, rate_column(parameter, case)]),
+                )
         for case in CASES:
             value = float(by_year.loc[END_YEAR, rate_column(parameter, case)])
             ws.cell(row, headers[f"{lever} {END_YEAR} ({case})"], value)

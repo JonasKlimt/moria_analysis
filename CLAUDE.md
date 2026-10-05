@@ -25,8 +25,8 @@ It stitches together three layers, each with its own upstream source:
 ## Environment and commands
 
 Use the **`premise_bw25`** conda environment (Python 3.11.13) — the environment the published results
-were produced with, and the only one with the full Brightway + matplotlib stack. `pyproject.toml`
-pins every version; `pip install -e ".[notebooks]"` installs dependencies only.
+were produced with, and the only one with the full Brightway + matplotlib stack. `environment.yml`
+pins every imported package; there is no `pyproject.toml` (this is an analysis, not a package).
 
 There are no tests, no linter and no build step. The three runnable scripts are self-checking and
 fail loudly:
@@ -46,7 +46,7 @@ conda run -n premise_bw25 python analysis/utils/extract_market_activity_names.py
 The first re-extracts the diffusion rates from the SI excel into the CSV and into
 `parameter_assumptions.xlsx` (idempotent; the Excel-name → parameter-row/lever mapping is
 `config.DIFFUSION_TECHNOLOGIES`) — rerun notebooks 03/04 afterwards. The second rewrites the
-projection figures and the efficiency table (runs `check_diffusion_rates` / `self_check_efficiency`
+projection overview figure and the efficiency table (runs `check_diffusion_rates` / `self_check_efficiency`
 on every execution). The third regenerates
 `data/inventories_Lai_et_al_2026/market_activity_names.yml` from the inventory Excels — needed only
 when the inventories change.
@@ -73,8 +73,7 @@ plotting without re-running anything** — that is the normal working mode.
 
 `03_run_simpl_minerals.ipynb` and `05b_plot_route_contributions.ipynb` replaced the earlier
 `03_run_superstructure_mode.ipynb` and `05_plot_results.ipynb`; the old names survive only in git
-history. `results/figures/pathway/` and `cfg.PATHWAY_FIG_DIR` are a leftover of the retired notebook
-05 — the path is still registered but nothing writes to it.
+history.
 
 ## Superstructure mode is the core idea
 
@@ -133,7 +132,7 @@ allocated once per output metal). Only the pair disambiguates, and the pair is e
 `simpl_minerals` links technosphere exchanges. Notebook 04 runs **every** pair in
 `market_activity_names.yml` as a functional unit and cross-checks `cfg.FUNCTIONAL_UNITS` (a curated
 subset) against it. The results CSVs, however, store a *name* in `functional_unit`, qualified with the
-reference product only where the name is ambiguous among those actually run — see `_build_fu_labels`.
+reference product only where the name is ambiguous among those actually run — see `build_fu_labels`.
 `plotting.resolve_contribution_fus` maps a config entry to that `csv_label`.
 
 ## Result schema
@@ -181,7 +180,7 @@ Plotting code is split per plot type: `plot_contribution.py` (contribution times
 its `all/` subfolder), `plot_parameter_effects.py`, and the shared helpers in `plotting.py`
 (functional units, `pa_background`, `impact_categories`).
 
-Python utils are formatted with black, line length 110 (`[tool.black]` in `pyproject.toml`).
+Python utils are formatted with black, line length 110 (run `black -l 110`).
 
 ## Data that is not in git
 

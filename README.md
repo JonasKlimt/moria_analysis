@@ -70,11 +70,11 @@ analysis/
                                 + first-tier contribution analysis
     plotting.py                 shared helpers: functional units, scenarios, impact categories
     plot_contribution.py        contribution timeseries figures, one set per impact category
-    plot_parameter_effects.py   2050 parameter-effect figures (per-route detail + tornado)
+    plot_parameter_effects.py   2050 parameter-effect figure (per-route detail)
     plot_style.py               canvas sizes, publication style, group colours and orderings
     extract_market_activity_names.py  global-market activity names -> market_activity_names.yml
     extract_diffusion_rates.py  SI excel -> technology_diffusion_rates.csv + parameter_assumptions.xlsx
-    parameter_projections.py    standalone: diffusion / efficiency / ore-grade projections
+    parameter_projections.py    standalone: overview of diffusion / efficiency / ore-grade projections
   export/                       premise + parametrisation intermediates (gitignored, regenerated)
 
 data/
@@ -103,14 +103,11 @@ results/
       superstructure_bg_fg_contributions.parquet  first-tier contributions (see below)
     efficiency_improvements/annual_efficiency_improvements.csv
   figures/
-    parameter_effects/       2050 relative change per parameter: per-route detail + tornado
+    parameter_effects/       2050 relative change per parameter: per-route detail
     contribution_over_time/  one folder per impact category (CC, LU, WU, EcoTox, Acid): the
                              selected-routes timeseries, and all/ one figure per commodity
-    parameter_projections/   overview figure + diffusion_rates/ and efficiency_improvements/
+    parameter_projections/   overview figure of diffusion, efficiency and ore-grade projections
 ```
-
-`config.PATHWAY_FIG_DIR` (`results/figures/pathway/`) is still registered but no notebook currently
-writes to it; the pathway-of-ambition trajectories are shown in the contribution timeseries instead.
 
 ---
 
@@ -129,20 +126,20 @@ writes to it; the pathway-of-ambition trajectories are shown in the contribution
 
 ## Installation
 
-The published results were produced with Python 3.11.13 (conda environment `premise_bw25`).
-All dependencies and their exact versions are pinned in [`pyproject.toml`](pyproject.toml).
+The published results were produced with Python 3.11.13 in the conda environment `premise_bw25`.
+[`environment.yml`](environment.yml) lists the packages the scripts and notebooks import, at the versions
+used for the results.
 
 ```bash
-conda create -n simpl_minerals python=3.11
+conda env create -f environment.yml
 ```
 
 ```bash
-conda activate simpl_minerals && pip install -e ".[notebooks]"
+conda activate premise_bw25
 ```
 
-`pyproject.toml` installs `simpl_minerals` straight from GitHub, so `git` must be
-available. Drop the `[notebooks]` extra if you only want to run
-`analysis/utils/parameter_projections.py`.
+`simpl_minerals` is installed straight from GitHub, so `git` must be available. To run the notebooks
+you also need `jupyterlab` (not part of the environment file).
 
 ### Credentials
 

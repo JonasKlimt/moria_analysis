@@ -1,20 +1,8 @@
 """First-tier contribution timeseries 2025-2050, one set of figures per impact category.
 
-Used by ``analysis/05b_plot_route_contributions.ipynb``. Style, canvas sizes, contribution-group
-colours and the per-category labels live in ``utils/plot_style.py``; functional-unit selections in
-``config.py``; shared functional-unit helpers in ``utils/plotting.py``.
-
-Route-level contribution timeseries (``plot_route_contribution_timeseries``): for every production
-route in ``cfg.FUS_CONTRIBUTION`` (two per commodity), the "all parameters" (med) contribution
-score 2025-2050 stacked by first-tier contribution group, with the total score of the "ore grade" (med)
-scenario (background + ore-grade change only) drawn as a dashed line.
-
-Per-market contribution timeseries (``plot_all_contribution_timeseries``): the same panels, but
-one figure per commodity market holding *every* production route of that market (six panels per
-row), titled with the full activity name instead of a hand-written short label.
-
-``plot_contribution_figures`` draws both for one impact category from a single read of the
-contributions file; figures go to ``cfg.contribution_fig_dir(<abbreviation>)``.
+Reads ``config.RESULTS_CONTRIB_PARQUET`` and draws, for the notebook 05b, one selected-routes figure
+(``cfg.FUS_CONTRIBUTION``) and one all-routes figure per commodity market, stacked by contribution group.
+Figures go to ``cfg.contribution_fig_dir(<abbreviation>)``; colours and labels come from ``plot_style``.
 """
 
 from __future__ import annotations
@@ -24,21 +12,36 @@ import re
 import sys
 import warnings
 from pathlib import Path
+from typing import Literal
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.axes import Axes
+from matplotlib.figure import Figure, SubFigure
+from matplotlib.gridspec import GridSpec
+from matplotlib.legend import Legend
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from matplotlib.transforms import Bbox
-from matplotlib.ticker import AutoMinorLocator, FixedLocator, FuncFormatter, MultipleLocator, ScalarFormatter
+from matplotlib.ticker import (
+    AutoMinorLocator,
+    FixedLocator,
+    FuncFormatter,
+    MultipleLocator,
+    ScalarFormatter,
+)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import config as cfg
 from utils import plot_style as ps
-from utils.plotting import pa_background, resolve_contribution_fus, resolve_contribution_fus_all
+from utils.plotting import (
+    pa_background,
+    resolve_contribution_fus,
+    resolve_contribution_fus_all,
+)
 
-GWP_CATEGORY = "GWP 100a, incl. H and bio CO2"
+GWP_CATEGORY = cfg.METHODS[0][2]  # first impact category of the configured methods
 PA_VARIANT = "med"  # pathway-of-ambition variant shown (stack and line)
 STACK_LEVER = "all parameters"  # stacked contributions
 LINE_LEVER = "ore grade"  # dashed total-score line
@@ -64,8 +67,16 @@ ALL_SUPTITLE_MM = 6  # commodity header strip above the grid
 # --------------------------------------------------------------------------------------------
 # Scenarios, impact categories and output paths
 # --------------------------------------------------------------------------------------------
-def pa_scenarios(levers: list[str], variant: str = PA_VARIANT) -> dict[str, tuple[int, str]]:
-    """Map "{lever} {year} ({variant})" foreground scenario names to (year, lever)."""
+def parameter_scenarios(levers: list[str], variant: str = PA_VARIANT) -> dict[str, tuple[int, str]]:
+    """Map "{lever} {year} ({variant})" foreground scenario names to (year, lever).
+
+    Args:
+        levers: Lever names, e.g. "all parameters".
+        variant: One of "low", "med", "high".
+
+    Returns:
+        (year, lever) per scenario name, for every pathway year.
+    """
     return {
         f"{lever} {year} ({variant})": (year, lever)
         for year in sorted(cfg.FG_SCENARIOS_PA_BY_YEAR)
@@ -83,15 +94,10 @@ def category_labels(impact_category: str) -> dict[str, str]:
         The category's entry of ``ps.IMPACT_CATEGORY_PLOT_LABELS``.
 
     Raises:
-        ValueError: If the category has no labels or no abbreviation in ``plot_style``.
+        ValueError: If the category has no labels in ``plot_style``.
     """
-    if (
-        impact_category not in ps.IMPACT_CATEGORY_PLOT_LABELS
-        or impact_category not in ps.IMPACT_CATEGORY_ABBREV
-    ):
-        raise ValueError(
-            f"no plot labels or abbreviation for impact category {impact_category!r} in plot_style"
-        )
+    if impact_category not in ps.IMPACT_CATEGORY_PLOT_LABELS:
+        raise ValueError(f"no plot labels for impact category {impact_category!r} in plot_style")
     return ps.IMPACT_CATEGORY_PLOT_LABELS[impact_category]
 
 
@@ -132,21 +138,30 @@ def load_contributions(
     levers: list[str] | None = None,
     variant: str = PA_VARIANT,
     path: Path | None = None,
-    on_missing: str = "raise",
+    on_missing: Literal["raise", "warn"] = "raise",
 ) -> pd.DataFrame:
-    """Read the contributions Parquet file, keeping only the requested FUs and impact category,
-    for the "{lever} {year} ({variant})" scenarios on the SSP2-NDC background of the same year
-    (default: the stacked lever and the line lever, both (med)). The filters are pushed down to
-    the Parquet reader, so only matching row groups are loaded.
+    """Read the contributions Parquet file for the "{lever} {year} ({variant})" scenarios.
 
-    Adds ``year`` and ``lever`` columns. Functional units with no matching row abort the read
-    (``on_missing="raise"``) or are warned about and dropped (``on_missing="warn"``, for bulk reads
-    where one route missing from the results should not stop the rest).
+    Only the requested FUs and impact category are read, on the SSP2-NDC background of the same year;
+    the filters are pushed down to the Parquet reader. Adds ``year`` and ``lever`` columns.
+
+    Args:
+        csv_labels: ``csv_label`` of the functional units to keep.
+        impact_category: Category as in the ``impact_category`` column.
+        levers: Levers to keep; defaults to the stacked and the line lever.
+        variant: One of "low", "med", "high".
+        path: The Parquet file; defaults to ``cfg.RESULTS_CONTRIB_PARQUET``.
+        on_missing: "raise" aborts if a functional unit has no rows; "warn" warns and drops it (for
+            bulk reads where one missing route should not stop the rest).
+
+    Returns:
+        The contribution rows.
+
+    Raises:
+        ValueError: If ``on_missing`` is "raise" and a functional unit has no rows.
     """
-    if on_missing not in {"raise", "warn"}:
-        raise ValueError(f'on_missing must be "raise" or "warn", not {on_missing!r}')
     path = path or cfg.RESULTS_CONTRIB_PARQUET
-    scen = pa_scenarios(levers or [STACK_LEVER, LINE_LEVER], variant)
+    scen = parameter_scenarios(levers or [STACK_LEVER, LINE_LEVER], variant)
     years = sorted({y for y, _ in scen.values()})
     backgrounds = {pa_background(y): y for y in years}
     wanted = set(csv_labels)
@@ -171,19 +186,31 @@ def load_contributions(
         warnings.warn(f"{len(missing)} functional unit(s) dropped -- {msg}", stacklevel=2)
 
     df["year"] = df["scenario_bg"].map(backgrounds)
-    df["lever"] = df["scenario_fg"].map(lambda s: scen[s][1])
+    df["lever"] = df["scenario_fg"].map({name: lever for name, (_, lever) in scen.items()})
     # PA scenarios are only defined on the background of their own year.
-    df = df[df["scenario_fg"].map(lambda s: scen[s][0]) == df["year"]]
+    scenario_year = df["scenario_fg"].map({name: year for name, (year, _) in scen.items()})
+    df = df[scenario_year == df["year"]]
     return df.reset_index(drop=True)
 
 
-def classify_contribution(exchange_type: str, reference_product: str, keywords=None) -> str:
+def classify_contribution(
+    exchange_type: str,
+    reference_product: str,
+    keywords: list[tuple[str, list[str]]] | None = None,
+) -> str:
     """Contribution group (the name shown in the legend) of one first-tier contribution row.
 
-    Direct biosphere flows are always ``ps.DIRECT_EMISSIONS_GROUP`` and the below-cutoff remainder
-    rows ``ps.OTHER_GROUP``. Technosphere inputs are matched by substring against their
-    lower-cased reference product, in the precedence of ``ps.CONTRIBUTION_KEYWORDS`` (first match
-    wins); an unmatched input is ``ps.OTHER_GROUP``.
+    Direct biosphere flows are ``ps.DIRECT_EMISSIONS_GROUP`` and the below-cutoff remainder rows
+    ``ps.OTHER_GROUP``. Technosphere inputs are matched by substring against their lower-cased
+    reference product, first match in ``ps.CONTRIBUTION_KEYWORDS`` order wins, else ``ps.OTHER_GROUP``.
+
+    Args:
+        exchange_type: "technosphere", "biosphere" or "other".
+        reference_product: Reference product of the input.
+        keywords: (group, substrings) rules; defaults to ``ps.CONTRIBUTION_KEYWORDS``.
+
+    Returns:
+        The group name.
     """
     if exchange_type == "biosphere":
         return ps.DIRECT_EMISSIONS_GROUP
@@ -197,37 +224,50 @@ def classify_contribution(exchange_type: str, reference_product: str, keywords=N
 
 
 def assign_groups(contrib: pd.DataFrame) -> pd.Series:
-    """``classify_contribution`` for every row, evaluated once per distinct
-    (exchange_type, reference_product) pair."""
+    """Contribution group of every row, classified once per distinct (exchange_type, reference_product).
+
+    Args:
+        contrib: Frame from ``load_contributions``.
+
+    Returns:
+        The group per row, with the index of ``contrib``.
+    """
     pairs = contrib[["exchange_type", "reference_product"]].astype(str)
-    lookup = {
-        pair: classify_contribution(*pair)
-        for pair in pairs.drop_duplicates().itertuples(index=False, name=None)
-    }
-    return pd.Series([lookup[p] for p in pairs.itertuples(index=False, name=None)], index=contrib.index)
+    index = pd.MultiIndex.from_frame(pairs)
+    lookup = {pair: classify_contribution(*pair) for pair in index.unique()}
+    return pd.Series(index.map(lookup), index=contrib.index)
 
 
 def contribution_tables(
     contrib: pd.DataFrame, consumer: str | None = None
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Return (group scores of the stacked lever, totals per lever), both indexed by
-    (functional_unit, year).
+    """Group scores of the stacked lever and totals per lever, both indexed by (functional_unit, year).
 
-    Rows of all consuming box activities are summed, which is the combined first tier of the
-    whole foreground; ``consumer`` restricts both tables to the exchanges entering that one box
-    activity (e.g. an "[M+C] ..." stage), still per kg of the functional unit. Totals are the sum
-    over the rows (including the "other" remainder rows), i.e. the total LCA score when no
-    consumer filter is given.
+    Rows of all consuming box activities are summed (the combined first tier); totals include the
+    "other" remainder rows, so they are the total LCA score without a consumer filter.
+
+    Args:
+        contrib: Frame from ``load_contributions``.
+        consumer: Restrict both tables to the exchanges entering this one box activity.
+
+    Returns:
+        The group table and the totals table.
     """
     if consumer is not None:
         contrib = contrib[contrib["consumer"] == consumer]
     contrib = contrib.assign(group=assign_groups(contrib))
     stack = contrib[contrib["lever"] == STACK_LEVER]
     groups = stack.pivot_table(
-        index=["functional_unit", "year"], columns="group", values="contribution_score", aggfunc="sum"
+        index=["functional_unit", "year"],
+        columns="group",
+        values="contribution_score",
+        aggfunc="sum",
     ).fillna(0.0)
     totals = contrib.pivot_table(
-        index=["functional_unit", "year"], columns="lever", values="contribution_score", aggfunc="sum"
+        index=["functional_unit", "year"],
+        columns="lever",
+        values="contribution_score",
+        aggfunc="sum",
     )
     return groups, totals
 
@@ -252,10 +292,17 @@ def group_shares(groups: pd.DataFrame) -> pd.Series:
 # --------------------------------------------------------------------------------------------
 # Plotting
 # --------------------------------------------------------------------------------------------
-def _diverging_stack(ax, years: np.ndarray, groups: pd.DataFrame) -> None:
-    """Stack positive group values upward from zero and negative values downward from zero, so
-    no layer overlaps another (a plain stackplot paints positive layers over negative ones).
-    Negative parts get a white hatch on top of their colour (``ps.NEGATIVE_HATCH``)."""
+def _diverging_stack(ax: Axes, years: np.ndarray, groups: pd.DataFrame) -> None:
+    """Stack positive group values upward from zero and negative ones downward.
+
+    A plain stackplot paints positive layers over negative ones. Negative parts get a white hatch
+    (``ps.NEGATIVE_HATCH``) on top of their colour.
+
+    Args:
+        ax: Axes to draw on.
+        years: x values.
+        groups: Group score per year, one column per group.
+    """
     pos_base = np.zeros(len(years))
     neg_base = np.zeros(len(years))
     for g in ps.CONTRIBUTION_GROUP_ORDER:
@@ -291,14 +338,18 @@ def _diverging_stack(ax, years: np.ndarray, groups: pd.DataFrame) -> None:
 
 def _legend_handles(
     groups_present: set[str], rename: dict[str, str] | None = None
-) -> tuple[list, list, list[int], int]:
-    """Colour legend grouped by family: one column per family with a bold header, members in
-    ``ps.CONTRIBUTION_FAMILIES`` order (= stacking order). Returns (handles, labels, header
-    indices, ncol), ordered column-wise for ``ncol`` columns; the header indices let the caller
-    bold the headers by position, since a family and a member may share a name.
+) -> tuple[list[Patch], list[str], list[int], int]:
+    """Colour legend grouped by family: one column per family with a bold header.
 
-    ``rename`` maps family or group names to the text shown (colours stay those of the group),
-    e.g. the direct biosphere group of a non-GWP impact category.
+    Members follow ``ps.CONTRIBUTION_FAMILIES`` order (= stacking order).
+
+    Args:
+        groups_present: Groups that appear in the figure.
+        rename: Family or group name to the text shown (colours stay those of the group).
+
+    Returns:
+        Handles and labels ordered column-wise, the indices of the headers (a family and a member may
+        share a name, so the caller bolds them by position) and the number of columns.
     """
     rename = rename or {}
     blank = Patch(visible=False)
@@ -311,7 +362,10 @@ def _legend_handles(
         for m in members:
             colour = ps.CONTRIBUTION_GROUP_COLORS[m]
             col.append(
-                (Patch(facecolor=colour, edgecolor=colour, linewidth=ps.MIN_LINE_PT), rename.get(m, m))
+                (
+                    Patch(facecolor=colour, edgecolor=colour, linewidth=ps.MIN_LINE_PT),
+                    rename.get(m, m),
+                )
             )
         columns.append(col)
     n_rows = max(len(c) for c in columns)
@@ -325,12 +379,17 @@ def _legend_handles(
 
 
 def _wrap_label(text: str, width: int) -> str:
-    """Wrap ``text`` to ``width`` characters, breaking on spaces and after slashes but never inside
-    a word.
+    """Wrap text to ``width`` characters, breaking on spaces and after slashes but never inside a word.
 
-    ``textwrap.fill`` splits an over-long word mid-word ("Cu production in C / hina/Anhui"), which
-    these activity names ("Cu ore mining in Sweden/Aitik", "China/Anhui/Jiangxi") hit often. A word
-    longer than ``width`` is left overhanging instead; the longest one in the yaml is 20 characters.
+    ``textwrap.fill`` splits over-long words mid-word, which activity names such as "China/Anhui/Jiangxi"
+    often hit; a word longer than ``width`` is left overhanging instead.
+
+    Args:
+        text: Text to wrap.
+        width: Maximum line length in characters.
+
+    Returns:
+        The text with newlines.
     """
     pieces = []  # (piece, whether a space precedes it)
     for i, word in enumerate(text.split()):
@@ -350,8 +409,16 @@ def _wrap_label(text: str, width: int) -> str:
 
 
 def _truncate_lines(text: str, max_lines: int, width: int) -> str:
-    """Cut a wrapped title after ``max_lines`` lines, marking the cut with an ellipsis that still
-    fits the line width."""
+    """Cut a wrapped title after ``max_lines`` lines, marking the cut with an ellipsis.
+
+    Args:
+        text: Wrapped title.
+        max_lines: Maximum number of lines.
+        width: Line width the ellipsis must still fit in.
+
+    Returns:
+        The title, unchanged if it is short enough.
+    """
     lines = text.split("\n")
     if len(lines) <= max_lines:
         return text
@@ -362,20 +429,28 @@ def _truncate_lines(text: str, max_lines: int, width: int) -> str:
 
 
 def _panel_titles(
-    fu_df: pd.DataFrame, width: int = 20, max_lines: int | None = None, extra_lines: int = 2
+    fu_df: pd.DataFrame,
+    width: int = 20,
+    max_lines: int | None = None,
+    extra_lines: int = 2,
 ) -> dict[str, str]:
-    """Panel title per ``csv_label``: an explicit line break in the label is kept, otherwise the
-    label is wrapped at ``width`` characters and, with ``max_lines``, cut there with an ellipsis.
+    """Panel title per ``csv_label``, wrapped at ``width`` characters.
 
-    Two panels of one figure reading alike is worse than one extra title line, so a cut that leaves
-    two titles identical (e.g. Heap Leaching vs Heap Agitation Leaching, which differ only past the
-    cut) is retried with up to ``extra_lines`` more lines.
+    An explicit line break in the label is kept. With ``max_lines`` titles are cut with an ellipsis;
+    a cut that leaves two titles identical is retried with up to ``extra_lines`` more lines. All titles
+    are padded to the same number of lines to keep the axes of a grid row aligned.
 
-    All titles are padded to the same number of lines (non-breaking-space lines on top, so they are
-    not trimmed) to keep the axes of a grid row aligned.
+    Args:
+        fu_df: Frame with ``csv_label`` and ``label`` columns.
+        width: Characters per title line.
+        max_lines: Maximum number of lines, or None for no cut.
+        extra_lines: Extra lines allowed to keep titles distinct.
+
+    Returns:
+        Title per ``csv_label``.
     """
     titles = {
-        row["csv_label"]: row["label"] if "\n" in row["label"] else _wrap_label(row["label"], width)
+        row["csv_label"]: (row["label"] if "\n" in row["label"] else _wrap_label(row["label"], width))
         for _, row in fu_df.iterrows()
     }
     if max_lines is not None:
@@ -404,26 +479,34 @@ def _thousands_formatter(ymax_abs: float) -> FuncFormatter | None:
 
 
 def _draw_panel(
-    ax,
+    ax: Axes,
     years: np.ndarray,
-    g: pd.DataFrame,
-    t: pd.DataFrame,
+    groups: pd.DataFrame,
+    totals: pd.DataFrame,
     title: str,
     show_x_labels: bool,
     title_fontsize: float = 7,
 ) -> bool:
-    """Draw one contribution panel and return whether the dashed ore-grade line could be drawn.
+    """Draw one contribution panel.
 
-    ``g`` and ``t`` are this functional unit's slices of the ``contribution_tables`` group and
-    total frames, reindexed on ``years``. ``show_x_labels`` puts the first/last year labels under
-    this panel (aligned inwards, so neither overhangs the panel edge).
+    Args:
+        ax: Axes to draw on.
+        years: x values.
+        groups: This functional unit's slice of the ``contribution_tables`` group table.
+        totals: This functional unit's slice of the totals table.
+        title: Panel title.
+        show_x_labels: Put the first/last year labels under this panel (aligned inwards).
+        title_fontsize: Font size of the title.
+
+    Returns:
+        Whether the dashed ore-grade line could be drawn.
     """
-    _diverging_stack(ax, years, g)
+    _diverging_stack(ax, years, groups)
     # net score of the stacked scenario: positive minus negative contributions
-    ax.plot(years, t[STACK_LEVER], zorder=4, **ps.NET_LINE)
-    drew_line = LINE_LEVER in t.columns and bool(t[LINE_LEVER].notna().any())
+    ax.plot(years, totals[STACK_LEVER], zorder=4, **ps.NET_LINE)
+    drew_line = LINE_LEVER in totals.columns and bool(totals[LINE_LEVER].notna().any())
     if drew_line:
-        ax.plot(years, t[LINE_LEVER], zorder=4, **ps.TOTAL_LINE)
+        ax.plot(years, totals[LINE_LEVER], zorder=4, **ps.TOTAL_LINE)
     ax.axhline(0, zorder=3, **ps.ZERO_LINE)
 
     ax.set_title(title, fontsize=title_fontsize, pad=2, linespacing=1.1)
@@ -457,22 +540,39 @@ def _draw_panel(
 
 
 def _add_contribution_legend(
-    legend_fig,
+    legend_fig: SubFigure,
     groups_present: set[str],
     strip_mm: float,
     labels: dict[str, str],
     include_line_lever: bool = True,
-):
-    """Contribution legend in its strip below the panel grid: the grouped colour legend (family
-    headers in bold) starts LEGEND_TOP_GAP_MM below the top of the strip, so it stays clearly apart
-    from the panels, and the total-score lines follow in a single row under it.
-    ``labels`` (``category_labels``) names the direct group and the score in the line entries.
-    ``include_line_lever`` drops the dashed ore-grade entry for figures in which no panel could
-    draw that line. The same row explains the hatch on negative areas."""
+) -> Legend:
+    """Contribution legend in its strip below the panel grid.
+
+    The grouped colour legend starts ``LEGEND_TOP_GAP_MM`` below the top of the strip; the total-score
+    lines and the explanation of the hatch on negative areas follow in one row under it.
+
+    Args:
+        legend_fig: Subfigure of the legend strip.
+        groups_present: Groups that appear in the figure.
+        strip_mm: Height of the strip.
+        labels: ``category_labels`` of the impact category.
+        include_line_lever: Include the dashed ore-grade entry (False if no panel drew that line).
+
+    Returns:
+        The colour legend.
+    """
     direct_family = next(fam for name, fam, _ in ps.CONTRIBUTION_GROUPS if name == ps.DIRECT_EMISSIONS_GROUP)
-    rename = {direct_family: labels["direct_family"], ps.DIRECT_EMISSIONS_GROUP: labels["direct_group"]}
+    rename = {
+        direct_family: labels["direct_family"],
+        ps.DIRECT_EMISSIONS_GROUP: labels["direct_group"],
+    }
     handles, legend_labels, headers, ncol = _legend_handles(groups_present, rename)
-    style = {"handlelength": 1.4, "handletextpad": 0.4, "columnspacing": 1.8, "borderaxespad": 0}
+    style = {
+        "handlelength": 1.4,
+        "handletextpad": 0.4,
+        "columnspacing": 1.8,
+        "borderaxespad": 0,
+    }
     legend = legend_fig.legend(
         handles,
         legend_labels,
@@ -519,12 +619,15 @@ def _add_contribution_legend(
     return legend
 
 
-def _equalise_panel_boxes(slots: list[list], row_axes: list[list]) -> None:
-    """Identical plot areas across the grid (axes positions must already be frozen).
+def _equalise_panel_boxes(slots: list[list[Axes]], row_axes: list[list[Axes]]) -> None:
+    """Give every panel of the grid an identical plot area (axes positions must already be frozen).
 
-    Every panel slot (one column of the grid) gets the horizontal extent shared by its upper rows
-    -- the bottom row's year labels are aligned inwards, so they need no extra room -- and every
-    panel in a grid row the full common height of that row.
+    Each slot (one column of the grid) gets the horizontal extent shared by its upper rows, as the
+    bottom row's year labels are aligned inwards; each grid row gets its full common height.
+
+    Args:
+        slots: Axes per grid column.
+        row_axes: Axes per grid row.
     """
     for axs in slots:
         boxes = [ax.get_position() for ax in axs]
@@ -539,10 +642,19 @@ def _equalise_panel_boxes(slots: list[list], row_axes: list[list]) -> None:
             ax.set_position([b.x0, y0, b.width, y1 - y0])
 
 
-def _keep_titles_inside(fig, right_slot: list, renderer) -> bool:
-    """Panel titles are centred and may be wider than the panel; if one in the right-most slot
-    would come closer than EDGE_CLEARANCE_MM to the canvas edge, shift that slot left (in all rows,
-    width unchanged, so all rows stay identical). Returns whether anything moved."""
+def _keep_titles_inside(fig: Figure, right_slot: list[Axes], renderer) -> bool:
+    """Shift the right-most slot left if a centred title comes closer than EDGE_CLEARANCE_MM to the edge.
+
+    All rows move together and keep their width, so they stay identical.
+
+    Args:
+        fig: The figure.
+        right_slot: Axes of the right-most grid column.
+        renderer: Renderer of the figure canvas.
+
+    Returns:
+        Whether anything moved.
+    """
     px_per_mm = fig.dpi / 25.4
     overflow_px = max(ax.title.get_window_extent(renderer).x1 for ax in right_slot) - (
         fig.bbox.width - EDGE_CLEARANCE_MM * px_per_mm
@@ -556,6 +668,39 @@ def _keep_titles_inside(fig, right_slot: list, renderer) -> bool:
     return True
 
 
+def _equalise_row_heights(cell_gs: GridSpec, row_axes: list[list[Axes]], row_h: list[float]) -> None:
+    """Give every grid row the same plot-area height.
+
+    Rows with year tick labels would otherwise come out shorter. The decorations of each row are
+    measured after a first layout pass and the height ratios set to (common axes height + decorations).
+
+    Args:
+        cell_gs: Grid of the panels.
+        row_axes: Axes per grid row.
+        row_h: Current height of each grid row in pixels.
+    """
+    axes_h = [max(ax.get_window_extent().height for ax in axs) for axs in row_axes]
+    deco_h = [height - axes for height, axes in zip(row_h, axes_h)]
+    common_h = (sum(row_h) - sum(deco_h)) / len(row_h)
+    cell_gs.set_height_ratios([common_h + d for d in deco_h])
+
+
+def _freeze_layout(fig: Figure, slots: list[list[Axes]], row_axes: list[list[Axes]]) -> None:
+    """Run the layout once, freeze it and make all panel boxes identical.
+
+    Args:
+        fig: The figure.
+        slots: Axes per grid column.
+        row_axes: Axes per grid row.
+    """
+    fig.canvas.draw()
+    fig.set_layout_engine("none")
+    _equalise_panel_boxes(slots, row_axes)
+    fig.canvas.draw()
+    if _keep_titles_inside(fig, slots[-1], fig.canvas.get_renderer()):
+        fig.canvas.draw()
+
+
 def plot_route_contribution_timeseries(
     fus: list[dict] | None = None,
     commodity_grid: list[list[str]] | None = None,
@@ -564,18 +709,25 @@ def plot_route_contribution_timeseries(
     height_mm: float = 175,
     out_path: Path | None = None,
     fu_df: pd.DataFrame | None = None,
-):
-    """Contribution timeseries per production route: two panels (routes) per commodity, commodities
-    arranged as in ``commodity_grid``.
+) -> Figure:
+    """Contribution timeseries per production route: two panels per commodity, laid out as the grid.
 
     Each panel stacks the "all parameters" PA(med) contribution score of ``impact_category`` by
-    first-tier contribution group (positive groups above zero, negative below), 2025-2050, and
-    overlays the total score of the "ore grade" PA(med) scenario (dashed): the background scenario
-    plus only the ore-grade change. Years are shared by all panels; each panel has its own y-axis.
+    first-tier group (positive above zero, negative below), 2025-2050, and overlays the total score
+    of the "ore grade" PA(med) scenario (dashed). Years are shared; each panel has its own y-axis.
+    Saves a 600 dpi PNG (ES&T double-column width).
 
-    ``fu_df`` (output of ``resolve_contribution_fus``) skips resolving ``fus`` again, and ``contrib``
-    (output of ``load_contributions``, may hold more FUs) skips re-reading the results. Saves a
-    600 dpi PNG (ES&T double-column width) to ``route_figure_path`` by default and returns the figure.
+    Args:
+        fus: Route entries; defaults to ``cfg.FUS_CONTRIBUTION``.
+        commodity_grid: Markets per grid cell; defaults to ``cfg.CONTRIBUTION_COMMODITY_GRID``.
+        impact_category: Category as in the ``impact_category`` column.
+        contrib: Result of ``load_contributions`` (may hold more FUs); read if omitted.
+        height_mm: Canvas height.
+        out_path: Output PNG; defaults to ``route_figure_path``.
+        fu_df: Result of ``resolve_contribution_fus``; resolved from ``fus`` if omitted.
+
+    Returns:
+        The figure.
     """
     labels = category_labels(impact_category)
     commodity_grid = commodity_grid or cfg.CONTRIBUTION_COMMODITY_GRID
@@ -626,25 +778,12 @@ def plot_route_contribution_timeseries(
     groups_present = {g for g in groups.columns if (groups[g] != 0).any()}
     _add_contribution_legend(legend_fig, groups_present, strip_mm=LEGEND_STRIP_MM, labels=labels)
 
-    # Equal plot-area heights in every grid row: the bottom row also carries the year tick labels, so
-    # with equal row heights its axes come out shorter. Measure each row's decorations after a first
-    # layout pass and set the row height ratios to (common axes height + decorations).
     fig.canvas.draw()
     row_axes = [
         [ax for _, _, axes in commodity_headers[r * n_cols : (r + 1) * n_cols] for ax in axes]
         for r in range(n_rows)
     ]
-    axes_h = [max(ax.get_window_extent().height for ax in axs) for axs in row_axes]
-    row_h = [cell_figs[r][0].bbox.height for r in range(n_rows)]
-    deco_h = [H - h for H, h in zip(row_h, axes_h)]
-    common_h = (sum(row_h) - sum(deco_h)) / n_rows
-    cell_gs.set_height_ratios([common_h + d for d in deco_h])
-
-    # Constrained layout reserves space for each commodity header (subfigure suptitle) with a full
-    # layout pad below it. Run the layout, freeze it, then move every header down to sit just
-    # above its route titles, centred over the pair of panels.
-    fig.canvas.draw()
-    fig.set_layout_engine("none")
+    _equalise_row_heights(cell_gs, row_axes, [cell_figs[r][0].bbox.height for r in range(n_rows)])
 
     # Each panel slot here is (commodity column, left/right route within that column).
     slots = [
@@ -652,12 +791,10 @@ def plot_route_contribution_timeseries(
         for c in range(n_cols)
         for p in range(2)
     ]
-    _equalise_panel_boxes(slots, row_axes)
-    fig.canvas.draw()
+    # Constrained layout reserves a full pad below each commodity header (subfigure suptitle); freeze
+    # the layout, then move every header down to sit just above its route titles.
+    _freeze_layout(fig, slots, row_axes)
     renderer = fig.canvas.get_renderer()
-
-    if _keep_titles_inside(fig, slots[-1], renderer):
-        fig.canvas.draw()
 
     gap_px = HEADER_GAP_PT * fig.dpi / 72
     # same header height across a grid row (titles with sub/superscripts are slightly taller)
@@ -684,24 +821,31 @@ def plot_all_contribution_timeseries(
     title_wrap: int = ALL_TITLE_WRAP,
     title_max_lines: int = ALL_TITLE_MAX_LINES,
     out_path: Path | None = None,
-):
-    """One figure for one commodity market: every production route of that market as its own panel.
+) -> Figure:
+    """One figure for one commodity market: every production route as its own panel.
 
-    The panels are those of ``plot_route_contribution_timeseries`` -- the "all parameters" PA(med)
-    contribution score of ``impact_category`` 2025-2050 stacked by first-tier contribution group,
-    with the total score of the "ore grade" PA(med) scenario as a dashed line -- but arranged as a
-    plain ``n_cols``-wide grid over *all* routes of ``market`` (the market activity itself excluded,
-    it being their weighted average), titled with the full activity name and headed by the
-    commodity. Years are shared, each panel has its own y-axis, and the canvas height follows the
-    number of grid rows.
+    The panels are those of ``plot_route_contribution_timeseries``, in a plain ``n_cols``-wide grid
+    over all routes of ``market`` (not the market activity itself), titled with the full activity name
+    and headed by the commodity. The canvas height follows the number of grid rows. Saves a 600 dpi
+    PNG (ES&T double-column width).
 
-    ``fu_df`` (from ``resolve_contribution_fus_all``) and ``contrib`` (from ``load_contributions``)
-    may cover several markets: they are filtered down to ``market`` here, so one read of the
-    contributions file serves a whole loop over markets. Either one omitted is resolved/read for this
-    market alone. Routes with no contribution rows are dropped.
+    Args:
+        market: Market, e.g. "Copper (Cu) global market".
+        fu_df: Result of ``resolve_contribution_fus_all``, may cover several markets; resolved for
+            this market if omitted.
+        contrib: Result of ``load_contributions``, may cover several markets, so one read serves a
+            loop over markets; read for this market if omitted.
+        impact_category: Category as in the ``impact_category`` column.
+        n_cols: Panels per row.
+        title_wrap: Characters per title line.
+        title_max_lines: Longest title in lines.
+        out_path: Output PNG; defaults to ``market_figure_path``.
 
-    Saves a 600 dpi PNG (ES&T double-column width) to ``market_figure_path`` by default and returns
-    the figure.
+    Returns:
+        The figure. Routes with no contribution rows are dropped.
+
+    Raises:
+        ValueError: If the market has no routes or no contribution rows.
     """
     labels = category_labels(impact_category)
     if fu_df is None:
@@ -764,26 +908,18 @@ def plot_all_contribution_timeseries(
 
     groups_present = {g for g in groups.columns if (groups[g] != 0).any()}
     _add_contribution_legend(
-        legend_fig, groups_present, strip_mm=strip_mm, labels=labels, include_line_lever=drew_line
+        legend_fig,
+        groups_present,
+        strip_mm=strip_mm,
+        labels=labels,
+        include_line_lever=drew_line,
     )
 
-    # Equal plot-area heights in every grid row: a row carrying year tick labels would otherwise
-    # come out shorter. Measure each row's decorations after a first layout pass and set the row
-    # height ratios to (common axes height + decorations).
     fig.canvas.draw()
     row_axes = [[axes[r][c] for c in range(n_cols) if r * n_cols + c < n_panels] for r in range(n_rows)]
-    row_h = grid_fig.bbox.height / n_rows
-    deco_h = [row_h - max(ax.get_window_extent().height for ax in axs) for axs in row_axes]
-    common_h = (row_h * n_rows - sum(deco_h)) / n_rows
-    cell_gs.set_height_ratios([common_h + d for d in deco_h])
-
-    fig.canvas.draw()
-    fig.set_layout_engine("none")
+    _equalise_row_heights(cell_gs, row_axes, [grid_fig.bbox.height / n_rows] * n_rows)
     slots = [[axes[r][c] for r in used_rows[c]] for c in range(n_cols) if used_rows[c]]
-    _equalise_panel_boxes(slots, row_axes)
-    fig.canvas.draw()
-    if _keep_titles_inside(fig, slots[-1], fig.canvas.get_renderer()):
-        fig.canvas.draw()
+    _freeze_layout(fig, slots, row_axes)
 
     out_path = out_path or market_figure_path(fu_df["commodity"].iloc[0], impact_category)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -792,7 +928,10 @@ def plot_all_contribution_timeseries(
 
 
 def plot_contribution_figures(
-    impact_category: str, fu_df: pd.DataFrame, fu_all_df: pd.DataFrame, markets: list[str]
+    impact_category: str,
+    fu_df: pd.DataFrame,
+    fu_all_df: pd.DataFrame,
+    markets: list[str],
 ) -> pd.Series:
     """Draw and save every contribution figure of one impact category from one read of the results.
 

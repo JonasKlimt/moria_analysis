@@ -1,13 +1,7 @@
 """Shared helpers of the LCA result figures: functional units, scenarios and impact categories.
 
-The figures themselves live in one module per plot type, both used by
-``analysis/05b_plot_route_contributions.ipynb``:
-
-- ``utils/plot_contribution.py``: first-tier contribution timeseries, per impact category.
-- ``utils/plot_parameter_effects.py``: 2050 parameter effects across impact categories.
-
-Style, canvas sizes, colours and label tables live in ``utils/plot_style.py``; functional-unit
-selections in ``config.py``.
+Used by ``plot_contribution.py`` and ``plot_parameter_effects.py`` (notebook 05b). Reads
+``market_activity_names.yml`` and ``config.py``; passes frames of routes and category lists on.
 """
 
 from __future__ import annotations
@@ -20,24 +14,36 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import config as cfg
 from utils import plot_style as ps
-from utils.extract_market_activity_names import flatten_functional_units, load_market_activity_names
-from utils.superstructure_lca import _build_fu_labels
+from utils.extract_market_activity_names import (
+    flatten_functional_units,
+    load_market_activity_names,
+)
+from utils.superstructure_lca import build_fu_labels
 
 
 # --------------------------------------------------------------------------------------------
 # Functional units and scenarios
 # --------------------------------------------------------------------------------------------
-def resolve_contribution_fus(fus: list[dict] | None = None, yml_path: Path | None = None) -> pd.DataFrame:
+def resolve_contribution_fus(
+    fus: list[dict[str, str]] | None = None, yml_path: Path | None = None
+) -> pd.DataFrame:
     """Check each FU against the market-activity yaml and return one row per FU with its CSV label.
 
-    Every entry must name a top-level market that lists the exact (name, reference_product) pair.
-    Columns: market, commodity, name, reference_product, label, route (0/1 within the commodity),
-    csv_label.
+    Args:
+        fus: Entries like ``cfg.FUS_CONTRIBUTION``; defaults to that list.
+        yml_path: The market-activity yaml; defaults to ``cfg.MARKET_ACTIVITY_NAMES_YML``.
+
+    Returns:
+        Frame with columns market, commodity, name, reference_product, label, route (0/1 within the
+        commodity) and csv_label.
+
+    Raises:
+        ValueError: If an entry is not in the yaml, or a market does not have exactly two routes.
     """
     fus = fus if fus is not None else cfg.FUS_CONTRIBUTION
     yml = load_market_activity_names(yml_path)
     # notebook 4 runs every (name, reference product) pair in the yaml, labelled like this
-    csv_labels = _build_fu_labels(flatten_functional_units(yml))
+    csv_labels = build_fu_labels(flatten_functional_units(yml))
 
     rows, errors = [], []
     for fu in fus:
@@ -65,14 +71,18 @@ def resolve_contribution_fus_all(
 ) -> pd.DataFrame:
     """Every production route of the requested markets, one row per route, in yaml order.
 
-    Same columns as ``resolve_contribution_fus`` (market, commodity, name, reference_product,
-    label, route, csv_label), so both frames feed the same figure helpers. ``label`` is the full
-    activity name -- unlike ``cfg.FUS_CONTRIBUTION`` these routes carry no hand-written short label.
-
     The "<commodity> global market" activity is left out of its own market: it is the weighted
-    average of the routes listed below it, not a route (same rule as ``route_functional_units``).
-    Only pairs that notebook 4 actually ran (``flatten_functional_units``) are kept. ``markets``
-    defaults to every market in the yaml.
+    average of its routes. Only pairs that notebook 4 ran are kept.
+
+    Args:
+        markets: Markets to include; defaults to every market in the yaml.
+        yml_path: The market-activity yaml; defaults to ``cfg.MARKET_ACTIVITY_NAMES_YML``.
+
+    Returns:
+        Frame with the columns of ``resolve_contribution_fus``; ``label`` is the full activity name.
+
+    Raises:
+        ValueError: If a market is not in the yaml.
     """
     yml = load_market_activity_names(yml_path)
     markets = list(yml) if markets is None else list(markets)
@@ -80,7 +90,7 @@ def resolve_contribution_fus_all(
     if unknown:
         raise ValueError(f"markets not found in the yaml: {unknown}")
     # notebook 4 runs every (name, reference product) pair in the yaml, labelled like this
-    csv_labels = _build_fu_labels(flatten_functional_units(yml))
+    csv_labels = build_fu_labels(flatten_functional_units(yml))
 
     rows = []
     for market in markets:

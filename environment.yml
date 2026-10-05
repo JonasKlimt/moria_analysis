@@ -1,0 +1,27 @@
+# Conda environment of the analysis: only packages that the scripts and notebooks import directly.
+# Versions are those of the environment the published results were produced with.
+# Create it with:  conda env create -f environment.yml
+name: premise_bw25
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11.13
+  - numpy=1.26.4
+  - matplotlib-base=3.10.3  # matplotlib
+  - openpyxl=3.1.5
+  - pypardiso=0.4.6  # sparse solver used by bw2calc, pulls in MKL
+  - bw2analyzer=0.11.7
+  - premise_gwp=0.9.10
+  - pip
+  - pip:
+      - pandas==2.2.3
+      - scipy==1.13.1
+      - pyyaml==6.0.3
+      - python-dotenv==1.2.2
+      - bw2data==4.7
+      - bw2io==0.9.17
+      - bw2calc==2.5.0
+      - bw_processing==1.5
+      - premise==2.4.4
+      # parametrised foreground model, not on PyPI (developed in the sibling simpl_minerals folder)
+      - simpl_minerals @ git+https://github.com/JonasKlimt/simpl_minerals
