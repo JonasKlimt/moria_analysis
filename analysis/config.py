@@ -39,6 +39,7 @@ CONTRIBUTION_OVER_TIME_FIG_DIR = FIGURES_DIR / "contribution_over_time"  # first
 PROJECTIONS_FIG_DIR = FIGURES_DIR / "parameter_projections"  # parameter projections
 # Figure names
 PARAMETER_EFFECTS_FIG = PARAMETER_EFFECTS_FIG_DIR / "parameter_effects_2050_by_impact_category.png"
+CONTRIBUTION_DETAIL_FIG = CONTRIBUTION_OVER_TIME_FIG_DIR / "route_contribution_detail_categories.png"
 OVERVIEW_FIG = (PROJECTIONS_FIG_DIR / "overview_parameter_projections.png")
 
 # Technology diffusion assumptions and projections
@@ -196,67 +197,67 @@ FUS_CONTRIBUTION = [
         "market": "Lithium (Li) global market",
         "name": "Li2CO3 production in Chile/Salar de Atacama",
         "reference_product": "Battery-grade Li2CO3",
-        "label": "Brine,\nAtacama (CL)",
+        "label": "Brine, Atacama\nChile",
     },
     {
         "market": "Lithium (Li) global market",
         "name": "Spodumene ore mining in Australia/Greenbushes and Li2CO3 production in China/Shehong",
         "reference_product": "Battery-grade Li2CO3",
-        "label": "Spodumene,\nAU → CN",
+        "label": "Spodumene,\nAustralia → China",
     },
     {
         "market": "Aluminium (Al) global market",
         "name": "Bauxite mining and Al ingot production in China",
         "reference_product": "Al ingot",
-        "label": "Primary, CN",
+        "label": "Mining and Al\nproduction, China",
     },
     {
         "market": "Aluminium (Al) global market",
-        "name": "Al production in China through Al scraps recycling",
+        "name": "Bauxite mining and Al ingot production in Oceania",
         "reference_product": "Al ingot",
-        "label": "Scrap recycling,\nCN",
+        "label": "Mining and Al\nproduction, Oceania",
     },
     {
         "market": "Cobalt (Co) global market",
-        "name": "Cu/Co ore mining in DRC and Co production",
-        "reference_product": "Co metal",
-        "label": "Co metal, DRC",
+        "name": "Co recovery from sulfide ore mining and Ni class 1 production in Australia through Flash Smelting",
+        "reference_product": "Co",
+        "label": "Co from Ni flash\nsmelting, Australia",
     },
     {
         "market": "Cobalt (Co) global market",
         "name": "Cu/Co ore mining in DRC and CoSO4 production in China/Tongxiang",
         "reference_product": "CoSO4",
-        "label": "CoSO$_4$,\nDRC → CN",
+        "label": "CoSO$_4$,\nDRC → China",
     },
     {
         "market": "Nickel (Ni) global market",
         "name": "Laterite ore mining and NPI production in Indonesia through Blast Furnace Smelting",
         "reference_product": "NPI",
-        "label": "NPI, BF\nsmelting (ID)",
+        "label": "NPI, BF smelting\nIndonesia",
     },
     {
         "market": "Nickel (Ni) global market",
         "name": "Laterite ore mining and NiO production in Indonesia through RKEF",
         "reference_product": "NiO",
-        "label": "NiO, RKEF (ID)",
+        "label": "NiO, RKEF\nIndonesia",
     },
     {
         "market": "Copper (Cu) global market",
         "name": "Cu ore mining and Cu production in China/Anhui/Jiangxi through Pyrometallurgy",
         "reference_product": "Cu cathode",
-        "label": "Pyrometallurgy,\nCN",
+        "label": "Pyrometallurgy,\nChina",
     },
     {
         "market": "Copper (Cu) global market",
         "name": "Cu ore mining and Cu production in Chile through Hydrometallurgy",
         "reference_product": "Cu cathode",
-        "label": "Hydrometallurgy,\nCL",
+        "label": "Hydrometallurgy,\nChile",
     },
     {
         "market": "Zinc (Zn) global market",
         "name": "Zn ore mining and Zn production in China through Smelting",
         "reference_product": "Refined Zn",
-        "label": "Zn ore +\nrefining, CN",
+        "label": "Zn ore + refining,\nChina",
     },
     {
         "market": "Zinc (Zn) global market",
@@ -268,37 +269,60 @@ FUS_CONTRIBUTION = [
         "market": "Gold (Au) global market",
         "name": "Au ore mining and Au production in China/Qinghai",
         "reference_product": "Refined Au",
-        "label": "Au ore + refining,\nQinghai (CN)",
+        "label": "Au ore + refining,\nChina",
     },
     {
         "market": "Gold (Au) global market",
         "name": "Au ore mining and Au production in Australia",
         "reference_product": "Refined Au",
-        "label": "Au ore +\nrefining, AU",
+        "label": "Au ore + refining,\nAustralia",
     },
     {
         "market": "Lead (Pb) global market",
         "name": "Pb recovery from Zn ore mining and Zn production in China through Smelting",
         "reference_product": "Refined Pb",
-        "label": "Zn smelting\nby-product, CN",
+        "label": "Zn smelting\nby-product, China",
     },
     {
         "market": "Lead (Pb) global market",
-        "name": "Pb production in China/Anhui through Pb scraps recycling",
+        "name": "Pb recovery from Cu ore mining in Sweden/Aitik and Cu production in Sweden/Rönnskärsverken",
         "reference_product": "Refined Pb",
-        "label": "Scrap recycling,\nCN",
+        "label": "Cu mining,\nby-product, Sweden",
     },
     {
         "market": "Graphite (C) global market",
         "name": "Synthetic graphite production in China",
         "reference_product": "Battery-grade graphite",
-        "label": "Synthetic, CN",
+        "label": "Synthetic,\nChina",
     },
     {
         "market": "Graphite (C) global market",
         "name": "Graphite ore mining in China/Heilongjiang and natural graphite production in China/Shandong",
         "reference_product": "Battery-grade graphite",
-        "label": "Natural, CN",
+        "label": "Natural,\nChina",
+    },
+]
+# Single-column detail figure: four FUS_CONTRIBUTION routes, each for one impact category (panel order)
+FUS_CONTRIBUTION_DETAIL = [
+    {
+        "name": "Spodumene ore mining in Australia/Greenbushes and Li2CO3 production in China/Shehong",
+        "reference_product": "Battery-grade Li2CO3",
+        "impact_category": "land use",
+    },
+    {
+        "name": "Cu/Co ore mining in DRC and CoSO4 production in China/Tongxiang",
+        "reference_product": "CoSO4",
+        "impact_category": "resources",
+    },
+    {
+        "name": "Laterite ore mining and NiO production in Indonesia through RKEF",
+        "reference_product": "NiO",
+        "impact_category": "acidification",
+    },
+    {
+        "name": "Pb recovery from Zn ore mining and Zn production in China through Smelting",
+        "reference_product": "Refined Pb",
+        "impact_category": "ecotoxicity: freshwater",
     },
 ]
 # Commodity (market) layout of the route-level contribution figure
@@ -321,11 +345,11 @@ METHODS = [
         "land use",
         "soil quality index",
     ),
-    ( # TODO: change to Recipe life cycle water use
+    (
         "ecoinvent-3.10.1",
-        "EF v3.1",
-        "water use",
-        "user deprivation potential (deprivation-weighted water consumption)",
+        "Inventory results and indicators",
+        "resources",
+        "total water extraction",
     ),
     (
         "ecoinvent-3.10.1",

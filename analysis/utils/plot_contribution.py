@@ -23,6 +23,7 @@ from matplotlib.gridspec import GridSpec
 from matplotlib.legend import Legend
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
+from matplotlib.text import Text
 from matplotlib.transforms import Bbox
 from matplotlib.ticker import (
     AutoMinorLocator,
@@ -51,6 +52,7 @@ NEGATIVE_LABEL = "negative contribution (hatched)"
 LEGEND_STRIP_MM = 36  # legend strip below the panel grid (both contribution figures)
 LEGEND_TOP_GAP_MM = 6  # free space between the panels' year labels and the legend
 LEGEND_ROW_GAP_MM = 2  # between the colour legend and the line legend under it
+LEGEND_FAMILY_ROW_GAP_MM = 1  # between colour-legend rows, when the families are split over rows
 EDGE_CLEARANCE_MM = 2.0  # minimum space between any text and the canvas edge
 HEADER_GAP_PT = 2.0  # space between commodity header and route titles
 
@@ -62,6 +64,13 @@ ALL_TITLE_MAX_LINES = 4  # longer activity names are cut here and get an ellipsi
 ALL_TITLE_FONTSIZE = 6
 ALL_ROW_HEIGHT_MM = 42  # panel + its (up to 4-line) title
 ALL_SUPTITLE_MM = 6  # commodity header strip above the grid
+
+# Geometry of the single-column detail figure (plot_detail_contribution_timeseries): 2 x 2 panels
+DETAIL_N_COLS = 2
+DETAIL_ROW_HEIGHT_MM = 54  # tag line + commodity header + route title + panel + year labels
+DETAIL_LEGEND_STRIP_MM = 59
+DETAIL_PANEL_LETTERS = "abcdefgh"
+DETAIL_TAG_GAP_PT = 10.0  # extra space between the tag line and the commodity header
 
 
 # --------------------------------------------------------------------------------------------
@@ -336,8 +345,29 @@ def _diverging_stack(ax: Axes, years: np.ndarray, groups: pd.DataFrame) -> None:
             neg_base = neg_base + neg
 
 
+def _family_block(family: str, members: list[str], rename: dict[str, str]) -> list[tuple[Patch, str, bool]]:
+    """Legend entries of one family: a bold header followed by its member swatches.
+
+    Args:
+        family: Family name.
+        members: Groups of the family to show, in stacking order.
+        rename: Family or group name to the text shown.
+
+    Returns:
+        (handle, label, is_header) per entry.
+    """
+    block = [(Patch(visible=False), rename.get(family, family), True)]
+    for m in members:
+        colour = ps.CONTRIBUTION_GROUP_COLORS[m]
+        swatch = Patch(facecolor=colour, edgecolor=colour, linewidth=ps.MIN_LINE_PT)
+        block.append((swatch, rename.get(m, m), False))
+    return block
+
+
 def _legend_handles(
-    groups_present: set[str], rename: dict[str, str] | None = None
+    groups_present: set[str],
+    rename: dict[str, str] | None = None,
+    families: list[str] | None = None,
 ) -> tuple[list[Patch], list[str], list[int], int]:
     """Colour legend grouped by family: one column per family with a bold header.
 
@@ -346,35 +376,29 @@ def _legend_handles(
     Args:
         groups_present: Groups that appear in the figure.
         rename: Family or group name to the text shown (colours stay those of the group).
+        families: Families to show, in column order; defaults to all, in ``ps.CONTRIBUTION_FAMILIES``
+            order.
 
     Returns:
         Handles and labels ordered column-wise, the indices of the headers (a family and a member may
         share a name, so the caller bolds them by position) and the number of columns.
     """
     rename = rename or {}
-    blank = Patch(visible=False)
-    columns = []
-    for family, members in ps.CONTRIBUTION_FAMILIES:
-        members = [m for m in members if m in groups_present]
-        if not members:
-            continue
-        col = [(blank, rename.get(family, family))]
-        for m in members:
-            colour = ps.CONTRIBUTION_GROUP_COLORS[m]
-            col.append(
-                (
-                    Patch(facecolor=colour, edgecolor=colour, linewidth=ps.MIN_LINE_PT),
-                    rename.get(m, m),
-                )
-            )
-        columns.append(col)
+    blocks = {
+        family: _family_block(family, [m for m in members if m in groups_present], rename)
+        for family, members in ps.CONTRIBUTION_FAMILIES
+        if any(m in groups_present for m in members)
+    }
+    columns = [blocks[f] for f in (families or blocks) if f in blocks]
     n_rows = max(len(c) for c in columns)
+    blank = (Patch(visible=False), "", False)
     handles, labels, headers = [], [], []
     for col in columns:
-        headers.append(len(labels))
-        col = col + [(blank, "")] * (n_rows - len(col))
-        handles += [h for h, _ in col]
-        labels += [lab for _, lab in col]
+        for handle, label, is_header in col + [blank] * (n_rows - len(col)):
+            if is_header:
+                headers.append(len(labels))
+            handles.append(handle)
+            labels.append(label)
     return handles, labels, headers, len(columns)
 
 
@@ -545,11 +569,14 @@ def _add_contribution_legend(
     strip_mm: float,
     labels: dict[str, str],
     include_line_lever: bool = True,
+    family_rows: list[list[str]] | None = None,
+    line_ncol: int | None = None,
 ) -> Legend:
     """Contribution legend in its strip below the panel grid.
 
-    The grouped colour legend starts ``LEGEND_TOP_GAP_MM`` below the top of the strip; the total-score
-    lines and the explanation of the hatch on negative areas follow in one row under it.
+    The grouped colour legend starts ``LEGEND_TOP_GAP_MM`` below the top of the strip, optionally split
+    into rows of families; the total-score lines and the explanation of the hatch on negative areas
+    follow in one row under it.
 
     Args:
         legend_fig: Subfigure of the legend strip.
@@ -557,33 +584,44 @@ def _add_contribution_legend(
         strip_mm: Height of the strip.
         labels: ``category_labels`` of the impact category.
         include_line_lever: Include the dashed ore-grade entry (False if no panel drew that line).
+        family_rows: Families per colour-legend row, one column each; defaults to one row of all.
+        line_ncol: Columns of the line legend; defaults to all entries in one row.
 
     Returns:
-        The colour legend.
+        The (first row of the) colour legend.
     """
     direct_family = next(fam for name, fam, _ in ps.CONTRIBUTION_GROUPS if name == ps.DIRECT_EMISSIONS_GROUP)
     rename = {
         direct_family: labels["direct_family"],
         ps.DIRECT_EMISSIONS_GROUP: labels["direct_group"],
     }
-    handles, legend_labels, headers, ncol = _legend_handles(groups_present, rename)
     style = {
         "handlelength": 1.4,
         "handletextpad": 0.4,
         "columnspacing": 1.8,
         "borderaxespad": 0,
     }
-    legend = legend_fig.legend(
-        handles,
-        legend_labels,
-        loc="upper center",
-        bbox_to_anchor=(0.5, 1 - LEGEND_TOP_GAP_MM / strip_mm),
-        ncol=ncol,
-        **style,
-    )
-    texts = legend.get_texts()
-    for i in headers:
-        texts[i].set_fontweight("bold")
+    renderer = legend_fig.figure.canvas.get_renderer()
+    px_per_mm = legend_fig.figure.dpi / 25.4
+    top_mm = LEGEND_TOP_GAP_MM
+    colour_legends = []
+    for k, families in enumerate(family_rows or [None]):
+        if k:
+            top_mm += LEGEND_FAMILY_ROW_GAP_MM
+        handles, legend_labels, headers, ncol = _legend_handles(groups_present, rename, families)
+        legend = legend_fig.legend(
+            handles,
+            legend_labels,
+            loc="upper center",
+            bbox_to_anchor=(0.5, 1 - top_mm / strip_mm),
+            ncol=ncol,
+            **style,
+        )
+        texts = legend.get_texts()
+        for i in headers:
+            texts[i].set_fontweight("bold")
+        top_mm += legend.get_window_extent(renderer).height / px_per_mm
+        colour_legends.append(legend)
 
     lines = [(Line2D([], [], **ps.NET_LINE), NET_LABEL.format(short=labels["short"]))]
     if include_line_lever:
@@ -599,15 +637,13 @@ def _add_contribution_legend(
             NEGATIVE_LABEL,
         )
     )
-    renderer = legend_fig.figure.canvas.get_renderer()
-    px_per_mm = legend_fig.figure.dpi / 25.4
-    top_mm = LEGEND_TOP_GAP_MM + legend.get_window_extent(renderer).height / px_per_mm + LEGEND_ROW_GAP_MM
+    top_mm += LEGEND_ROW_GAP_MM
     line_legend = legend_fig.legend(
         [h for h, _ in lines],
         [lab for _, lab in lines],
         loc="upper center",
         bbox_to_anchor=(0.5, 1 - top_mm / strip_mm),
-        ncol=len(lines),
+        ncol=line_ncol or len(lines),
         **{**style, "columnspacing": 2.5},
     )
     needed_mm = top_mm + line_legend.get_window_extent(renderer).height / px_per_mm + EDGE_CLEARANCE_MM
@@ -616,10 +652,12 @@ def _add_contribution_legend(
             f"legend needs {needed_mm:.1f} mm but the strip is {strip_mm:.1f} mm -- raise LEGEND_STRIP_MM",
             stacklevel=2,
         )
-    return legend
+    return colour_legends[0]
 
 
-def _equalise_panel_boxes(slots: list[list[Axes]], row_axes: list[list[Axes]]) -> None:
+def _equalise_panel_boxes(
+    slots: list[list[Axes]], row_axes: list[list[Axes]], all_rows: bool = False
+) -> None:
     """Give every panel of the grid an identical plot area (axes positions must already be frozen).
 
     Each slot (one column of the grid) gets the horizontal extent shared by its upper rows, as the
@@ -628,10 +666,12 @@ def _equalise_panel_boxes(slots: list[list[Axes]], row_axes: list[list[Axes]]) -
     Args:
         slots: Axes per grid column.
         row_axes: Axes per grid row.
+        all_rows: Take the horizontal extent shared by all rows, for grids whose panels have their own
+            y-labels of different widths.
     """
     for axs in slots:
         boxes = [ax.get_position() for ax in axs]
-        upper = boxes[:-1] if len(boxes) > 1 else boxes
+        upper = boxes[:-1] if len(boxes) > 1 and not all_rows else boxes
         x0, x1 = max(b.x0 for b in upper), min(b.x1 for b in upper)
         for ax, b in zip(axs, boxes):
             ax.set_position([x0, b.y0, x1 - x0, b.height])
@@ -685,20 +725,67 @@ def _equalise_row_heights(cell_gs: GridSpec, row_axes: list[list[Axes]], row_h: 
     cell_gs.set_height_ratios([common_h + d for d in deco_h])
 
 
-def _freeze_layout(fig: Figure, slots: list[list[Axes]], row_axes: list[list[Axes]]) -> None:
+def _freeze_layout(
+    fig: Figure, slots: list[list[Axes]], row_axes: list[list[Axes]], all_rows: bool = False
+) -> None:
     """Run the layout once, freeze it and make all panel boxes identical.
 
     Args:
         fig: The figure.
         slots: Axes per grid column.
         row_axes: Axes per grid row.
+        all_rows: Passed to ``_equalise_panel_boxes``.
     """
     fig.canvas.draw()
     fig.set_layout_engine("none")
-    _equalise_panel_boxes(slots, row_axes)
+    _equalise_panel_boxes(slots, row_axes, all_rows)
     fig.canvas.draw()
     if _keep_titles_inside(fig, slots[-1], fig.canvas.get_renderer()):
         fig.canvas.draw()
+
+
+def _place_headers(
+    fig: Figure, headers: list[tuple[SubFigure, Text, list[Axes]]], row_axes: list[list[Axes]]
+) -> None:
+    """Move each cell header down to sit just above its panels' titles (layout must be frozen).
+
+    Constrained layout reserves a full pad below a subfigure suptitle; this closes that gap. A header
+    wider than its panels is shifted inwards to keep EDGE_CLEARANCE_MM from the canvas edge.
+
+    Args:
+        fig: The figure.
+        headers: (cell subfigure, header text, the cell's axes) per cell, row by row.
+        row_axes: Axes per grid row.
+    """
+    renderer = fig.canvas.get_renderer()
+    gap_px = HEADER_GAP_PT * fig.dpi / 72
+    n_cols = len(headers) // len(row_axes)
+    # same header height across a grid row (titles with sub/superscripts are slightly taller)
+    row_titles_top = [max(ax.title.get_window_extent(renderer).y1 for ax in axs) for axs in row_axes]
+    for i, (sub, header, axes) in enumerate(headers):
+        cell = Bbox.union([ax.get_window_extent(renderer) for ax in axes])
+        titles_top = row_titles_top[i // n_cols]
+        x, y = sub.transSubfigure.inverted().transform((cell.x0 + cell.width / 2, titles_top + gap_px))
+        header.set_position((x, y))
+        header.set_verticalalignment("bottom")
+        _keep_text_inside(fig, header, renderer)
+
+
+def _keep_text_inside(fig: Figure, text: Text, renderer) -> None:
+    """Shift a text horizontally so it keeps EDGE_CLEARANCE_MM from the left and right canvas edge.
+
+    Args:
+        fig: The figure.
+        text: Text to check, in any coordinate system.
+        renderer: Renderer of the figure canvas.
+    """
+    box = text.get_window_extent(renderer)
+    clearance_px = EDGE_CLEARANCE_MM * fig.dpi / 25.4
+    shift_px = max(0.0, clearance_px - box.x0) - max(0.0, box.x1 - (fig.bbox.width - clearance_px))
+    if shift_px:
+        trans = text.get_transform()
+        x, y = trans.transform(text.get_position())
+        text.set_position(trans.inverted().transform((x + shift_px, y)))
 
 
 def plot_route_contribution_timeseries(
@@ -794,19 +881,166 @@ def plot_route_contribution_timeseries(
     # Constrained layout reserves a full pad below each commodity header (subfigure suptitle); freeze
     # the layout, then move every header down to sit just above its route titles.
     _freeze_layout(fig, slots, row_axes)
-    renderer = fig.canvas.get_renderer()
-
-    gap_px = HEADER_GAP_PT * fig.dpi / 72
-    # same header height across a grid row (titles with sub/superscripts are slightly taller)
-    row_titles_top = [max(ax.title.get_window_extent(renderer).y1 for ax in axs) for axs in row_axes]
-    for i, (sub, header, axes) in enumerate(commodity_headers):
-        pair = Bbox.union([ax.get_window_extent(renderer) for ax in axes])
-        titles_top = row_titles_top[i // n_cols]
-        x, y = sub.transSubfigure.inverted().transform((pair.x0 + pair.width / 2, titles_top + gap_px))
-        header.set_position((x, y))
-        header.set_verticalalignment("bottom")
+    _place_headers(fig, commodity_headers, row_axes)
 
     out_path = out_path or route_figure_path(impact_category)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path)
+    return fig
+
+
+def resolve_detail_fus(selection: list[dict[str, str]] | None = None) -> pd.DataFrame:
+    """Routes and impact categories of the detail figure, with the route labels of the main figure.
+
+    Args:
+        selection: Entries like ``cfg.FUS_CONTRIBUTION_DETAIL``; defaults to that list.
+
+    Returns:
+        One row per panel, in ``selection`` order: the ``resolve_contribution_fus`` columns plus
+        ``impact_category``.
+
+    Raises:
+        ValueError: If an entry is not one of the ``cfg.FUS_CONTRIBUTION`` routes.
+    """
+    selection = selection if selection is not None else cfg.FUS_CONTRIBUTION_DETAIL
+    routes = resolve_contribution_fus().set_index(["name", "reference_product"])
+    keys = [(s["name"], s["reference_product"]) for s in selection]
+    unknown = [k for k in keys if k not in routes.index]
+    if unknown:
+        raise ValueError(f"detail-figure routes not in FUS_CONTRIBUTION: {unknown}")
+    df = routes.loc[keys].reset_index()
+    df["impact_category"] = [s["impact_category"] for s in selection]
+    return df
+
+
+def _add_panel_tags(
+    fig: Figure,
+    headers: list[tuple[SubFigure, Text, list[Axes]]],
+    commodities: list[str],
+    descriptions: list[str],
+    slots: list[list[Axes]],
+) -> None:
+    """Turn each placed two-line header into a bold commodity header with a tag line above it.
+
+    The tag line ("a) Land use": panel letter and plain description) is left-aligned with the y-labels
+    of its grid column, ``DETAIL_TAG_GAP_PT`` above the header, in the space the header's first line
+    reserved.
+
+    Args:
+        fig: The figure (layout frozen, headers placed by ``_place_headers``).
+        headers: (cell subfigure, header text, the cell's axes) per panel, row by row.
+        commodities: Commodity header per panel.
+        descriptions: Description per panel, e.g. the impact category.
+        slots: Axes per grid column.
+    """
+    renderer = fig.canvas.get_renderer()
+    to_fig = fig.transFigure.inverted()
+    letter_x = {
+        id(ax): min(a.yaxis.label.get_window_extent(renderer).x0 for a in axs) for axs in slots for ax in axs
+    }
+    gap_px = DETAIL_TAG_GAP_PT * fig.dpi / 72
+    for i, ((_, header, axes), commodity, description) in enumerate(zip(headers, commodities, descriptions)):
+        header.set_text(commodity)  # bottom-aligned, so the commodity line stays where it was
+        top = header.get_window_extent(renderer).y1 + gap_px
+        tag = f"{DETAIL_PANEL_LETTERS[i]}) {description}"
+        text = fig.text(
+            *to_fig.transform((letter_x[id(axes[0])], top)), tag, ha="left", va="bottom", fontsize=8
+        )
+        _keep_text_inside(fig, text, renderer)
+
+
+def plot_detail_contribution_timeseries(
+    selection: list[dict[str, str]] | None = None,
+    out_path: Path | None = None,
+) -> Figure:
+    """Single-column figure: selected routes of the route figure, each for its own impact category.
+
+    Panels are those of ``plot_route_contribution_timeseries``, laid out ``DETAIL_N_COLS`` wide, each
+    with a tag line (panel letter, impact category) over the commodity header and route title, and its
+    own unit as y-label. The legend is the full contribution legend, split into ``ps.DETAIL_LEGEND_ROWS``.
+    Saves a 600 dpi PNG (ES&T single-column width).
+
+    Args:
+        selection: Entries like ``cfg.FUS_CONTRIBUTION_DETAIL``; defaults to that list.
+        out_path: Output PNG; defaults to ``cfg.CONTRIBUTION_DETAIL_FIG``.
+
+    Returns:
+        The figure.
+
+    Raises:
+        ValueError: If a route is unknown or has no contribution rows for its impact category.
+    """
+    fu_df = resolve_detail_fus(selection)
+    n_rows = math.ceil(len(fu_df) / DETAIL_N_COLS)
+    grid_mm = n_rows * DETAIL_ROW_HEIGHT_MM
+    height_mm = grid_mm + DETAIL_LEGEND_STRIP_MM
+
+    ps.apply_style()
+    fig = plt.figure(figsize=(ps.mm_to_inch(ps.EST_SINGLE_MM), ps.mm_to_inch(height_mm)))
+    grid_fig, legend_fig = fig.subfigures(2, 1, height_ratios=[grid_mm, DETAIL_LEGEND_STRIP_MM], hspace=0)
+    cell_gs = grid_fig.add_gridspec(n_rows, DETAIL_N_COLS, wspace=0.0, hspace=0.0)
+    titles = _panel_titles(fu_df, width=20)
+
+    headers, x_ref, drew_line = [], None, False
+    for i, fu in fu_df.iterrows():
+        r, c = divmod(i, DETAIL_N_COLS)
+        labels = category_labels(fu["impact_category"])
+        sub = grid_fig.add_subfigure(cell_gs[r, c])
+        # a placeholder line above the commodity reserves the space of the tag line (and the gap below
+        # it, as extra line spacing in units of the 8 pt font size) during layout
+        header = sub.suptitle(
+            f"{labels['name']}\n{fu['commodity']}",
+            fontsize=8,
+            fontweight="bold",
+            linespacing=1.2 + DETAIL_TAG_GAP_PT / 8,
+        )
+        ax = sub.subplots()
+        if x_ref is None:
+            x_ref = ax
+        else:
+            ax.sharex(x_ref)
+        contrib = load_contributions([fu["csv_label"]], fu["impact_category"])
+        groups, totals = contribution_tables(contrib)
+        years = np.array(sorted(contrib["year"].unique()))
+        drew_line |= _draw_panel(
+            ax,
+            years,
+            groups.loc[fu["csv_label"]].reindex(years).fillna(0.0),
+            totals.loc[fu["csv_label"]].reindex(years),
+            titles[fu["csv_label"]],
+            show_x_labels=r == n_rows - 1,
+        )
+        ax.set_ylabel(labels["unit"])
+        headers.append((sub, header, [ax]))
+
+    # one legend entry stands for the direct group of every category shown
+    legend_labels = {
+        "short": "impact",
+        "direct_family": next(f for g, f, _ in ps.CONTRIBUTION_GROUPS if g == ps.DIRECT_EMISSIONS_GROUP),
+        "direct_group": ps.DIRECT_GROUP_COMBINED_LABEL,
+    }
+    _add_contribution_legend(
+        legend_fig,
+        set(ps.CONTRIBUTION_GROUP_ORDER),
+        strip_mm=DETAIL_LEGEND_STRIP_MM,
+        labels=legend_labels,
+        include_line_lever=drew_line,
+        family_rows=ps.DETAIL_LEGEND_ROWS,
+        line_ncol=1,
+    )
+
+    fig.canvas.draw()
+    row_axes = [
+        [axs[0] for _, _, axs in headers[r * DETAIL_N_COLS : (r + 1) * DETAIL_N_COLS]] for r in range(n_rows)
+    ]
+    _equalise_row_heights(cell_gs, row_axes, [grid_fig.bbox.height / n_rows] * n_rows)
+    slots = [[axs[0] for _, _, axs in headers[c::DETAIL_N_COLS]] for c in range(DETAIL_N_COLS)]
+    _freeze_layout(fig, slots, row_axes, all_rows=True)
+    _place_headers(fig, headers, row_axes)
+    categories = [category_labels(c)["name"] for c in fu_df["impact_category"]]
+    _add_panel_tags(fig, headers, list(fu_df["commodity"]), categories, slots)
+
+    out_path = out_path or cfg.CONTRIBUTION_DETAIL_FIG
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path)
     return fig

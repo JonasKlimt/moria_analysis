@@ -43,6 +43,9 @@ NODE_QUERY_CHUNK = 500  # ids per database query when looking up node names
 # Technosphere flow types that keep their sign on the diagonal / as avoided burden (no flip).
 PRODUCTION_TYPES = {"production", "substitution", "generic production"}
 
+# Copies that simpl_minerals handlers create (e.g. "biobased reductant" heat datasets).
+HANDLER_CREATED_TERMS = ("bio-based coke",)
+
 
 # --------------------------------------------------------------------------
 # Reading the scenario difference file
@@ -300,7 +303,15 @@ def build_box_ids(base_db: str, fg_db: str) -> set[int]:
         f"({len(outside)}): {sorted(set(outside))}"
     )
     additional = _additional_inventory_names()
-    unknown = sorted(set(outside) - additional) if additional is not None else []
+    unknown = (
+        sorted(
+            name
+            for name in set(outside) - additional
+            if not any(term in name for term in HANDLER_CREATED_TERMS)
+        )
+        if additional is not None
+        else []
+    )
     if unknown:
         raise ValueError(
             f"{len(unknown)} activities in '{base_db}' are neither in the foreground database "

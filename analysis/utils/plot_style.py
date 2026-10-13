@@ -12,6 +12,7 @@ import matplotlib as mpl
 # --------------------------------------------------------------------------------------------
 # Canvas
 # --------------------------------------------------------------------------------------------
+EST_SINGLE_MM = 84.7
 EST_DOUBLE_MM = 177.8
 EST_MAX_HEIGHT_MM = 233
 MIN_LINE_PT = 0.5
@@ -142,6 +143,11 @@ CONTRIBUTION_FAMILIES = [
 ]
 # Stacking order = legend reading order, so derived from the families rather than listed twice.
 CONTRIBUTION_GROUP_ORDER = [name for _, members in CONTRIBUTION_FAMILIES for name in members]
+
+# Legend of the single-column detail figure: the four categories' direct groups share one entry, and
+# the families are split over two legend rows (one family per column) to fit the narrow canvas
+DIRECT_GROUP_COMBINED_LABEL = "Direct emissions\n/land/water use"
+DETAIL_LEGEND_ROWS = [["Electricity", "Fuels", "Materials"], ["Emissions", "Other"]]
 
 # Negative (below-zero) parts of every group are hatched on top of their colour
 NEGATIVE_HATCH = "////"
@@ -393,7 +399,7 @@ ZERO_LINE = {"color": "black", "linewidth": 0.6}
 IMPACT_CATEGORY_ABBREV = {
     "GWP 100a, incl. H and bio CO2": "CC",
     "land use": "LU",
-    "water use": "WU",
+    "resources": "WU",
     "ecotoxicity: freshwater": "EcoTox",
     "acidification": "Acid",
 }
@@ -402,30 +408,40 @@ IMPACT_CATEGORY_ABBREV = {
 IMPACT_CATEGORY_PLOT_LABELS = {
     "GWP 100a, incl. H and bio CO2": {
         "axis": "Climate change impact (kg CO$_2$-eq per kg)",
+        "name": "Climate change",
+        "unit": "kg CO$_2$-eq per kg",
         "short": "climate change",
         "direct_family": "Emissions",
         "direct_group": "Direct emissions",
     },
     "land use": {
         "axis": "Soil quality index (Pt per kg)",
+        "name": "Land use",
+        "unit": "Pt per kg",
         "short": "land use",
         "direct_family": "Land use",
         "direct_group": "Direct land use",
     },
-    "water use": {
-        "axis": "Water use (m³ world-eq deprived per kg)",
+    "resources": {
+        "axis": "Water use (m³ per kg)",
+        "name": "Water use",
+        "unit": "m³ per kg",
         "short": "water use",
         "direct_family": "Water use",
         "direct_group": "Direct water use",
     },
     "ecotoxicity: freshwater": {
         "axis": "Freshwater ecotoxicity (CTUe per kg)",
+        "name": "Freshwater ecotoxicity",
+        "unit": "CTUe per kg",
         "short": "ecotoxicity",
         "direct_family": "Emissions",
         "direct_group": "Direct emissions",
     },
     "acidification": {
         "axis": "Acidification (mol H$^{+}$$\!$-eq per kg)",
+        "name": "Acidification",
+        "unit": "mol H$^{+}$$\!$-eq per kg",
         "short": "acidification",
         "direct_family": "Emissions",
         "direct_group": "Direct emissions",
