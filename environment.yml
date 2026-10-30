@@ -1,7 +1,7 @@
 # Conda environment of the analysis: only packages that the scripts and notebooks import directly.
 # Versions are those of the environment the published results were produced with.
 # Create it with:  conda env create -f environment.yml
-name: premise_bw25
+name: moria_analysis
 channels:
   - conda-forge
 dependencies:

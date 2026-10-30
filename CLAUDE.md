@@ -25,7 +25,7 @@ It stitches together three layers, each with its own upstream source:
 
 ## Environment and commands
 
-Use the **`premise_bw25`** conda environment (Python 3.11.13) — the environment the published results
+Use the **`moria_analysis`** conda environment (Python 3.11.13) — the environment the published results
 were produced with, and the only one with the full Brightway + matplotlib stack. `environment.yml`
 pins every imported package; there is no `pyproject.toml` (this is an analysis, not a package).
 
@@ -33,15 +33,15 @@ There are no tests, no linter and no build step. The three runnable scripts are 
 fail loudly:
 
 ```bash
-conda run -n premise_bw25 python analysis/utils/parameters/extract_diffusion_rates.py
+conda run -n moria_analysis python analysis/utils/parameters/extract_diffusion_rates.py
 ```
 
 ```bash
-conda run -n premise_bw25 python analysis/utils/plotting/plot_parameter_projections.py
+conda run -n moria_analysis python analysis/utils/plotting/plot_parameter_projections.py
 ```
 
 ```bash
-conda run -n premise_bw25 python analysis/utils/extract_market_activity_names.py
+conda run -n moria_analysis python analysis/utils/extract_market_activity_names.py
 ```
 
 The first re-extracts the diffusion rates from the SI excel into `parameter_assumptions.xlsx`
@@ -54,7 +54,7 @@ parameters (double column; yearly SI rates, panel order of the result figures). 
 `data/inventories_Lai_et_al_2025/market_activity_names.yml` from the inventory Excels — needed only
 when the inventories change.
 
-Notebooks: `conda run -n premise_bw25 jupyter lab`, then run them from the `analysis/` folder.
+Notebooks: `conda run -n moria_analysis jupyter lab`, then run them from the `analysis/` folder.
 
 Credentials for notebook 01 (ecoinvent + premise) come from a gitignored `.env` in the repo root; see
 `.env.example`.
