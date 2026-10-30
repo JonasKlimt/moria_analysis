@@ -11,8 +11,8 @@ It stitches together three layers, each with its own upstream source:
    into *one* superstructure database holding six TIAM-UCL (SSP2-RCP45) scenarios, 2025–2050, plus two
    SSP2-RCP26 scenarios (2025, 2050) for a background sensitivity analysis (see "Sensitivity background").
 2. **Parametrised foreground** — the Lai et al. mineral inventories run through
-   [`simpl_minerals`](https://github.com/JonasKlimt/simpl_minerals) (a pip dependency from GitHub,
-   developed in the sibling `../simpl_minerals/` folder), which turns the parameter table into *one*
+   [`moria`](https://github.com/JonasKlimt/moria) (a pip dependency from GitHub,
+   developed in the sibling `../moria/` folder), which turns the parameter table into *one*
    foreground superstructure database plus a scenario difference file (SDF).
 3. **Parameter projections** — technology diffusion rates and efficiency improvements. Nothing is
    modelled here: diffusion rates are taken verbatim from the SI excel
@@ -70,12 +70,12 @@ plotting without re-running anything** — that is the normal working mode.
 | --- | --- |
 | `01_create_bw_bg_dbs.ipynb` | Brightway project, ecoinvent import, premise background superstructure DB + background SDF, premise GWP method |
 | `02_create_bw_fg_db.ipynb` | all `data/inventories_Lai_et_al_2025/*.xlsx` merged into one foreground DB (`cfg.FG_DB`), codes de-duplicated and exchanges relinked; step 5 makes waste inputs negative and restores missing fuel combustion emissions (see below) |
-| `03_run_simpl_minerals.ipynb` | `parametrize_inventories(..., superstructure=True)` → `cfg.SUPERSTRUCTURE_DB` + foreground SDF |
+| `03_run_moria.ipynb` | `parametrize_inventories(..., superstructure=True)` → `cfg.SUPERSTRUCTURE_DB` + foreground SDF |
 | `04_superstructure_lca.ipynb` | `run_superstructure_lca_combined` over `cfg.SCENARIO_COMBINATIONS` → totals CSV + contributions Parquet |
 | `05b_plot_route_contributions.ipynb` | contribution timeseries and per-market figures for every impact category, parameter-effect figures |
 
-`03_run_simpl_minerals.ipynb` and `05b_plot_route_contributions.ipynb` replaced the earlier
-`03_run_superstructure_mode.ipynb` and `05_plot_results.ipynb`; the old names survive only in git
+`03_run_moria.ipynb` and `05b_plot_route_contributions.ipynb` replaced the earlier
+`03_run_moria.ipynb` and `05_plot_results.ipynb`; the old names survive only in git
 history.
 
 ### Foreground corrections (notebook 02, step 5)
@@ -123,7 +123,7 @@ Two things to know before touching it:
 
 The "box" is every activity of `cfg.SUPERSTRUCTURE_DB` that also exists in `cfg.FG_DB` (matched on
 name, reference product, location — the superstructure export re-codes activities); the
-simpl_minerals additional inventories are outside it on purpose, so a lever technology is one input.
+moria additional inventories are outside it on purpose, so a lever technology is one input.
 `build_box_ids` raises on any out-of-box activity that is not an additional inventory. Per scenario,
 `_method_vectors` does one transposed solve per method for λ = cB·A⁻¹; per functional unit every
 exchange crossing the box boundary becomes a row (input: amount × consumer supply × λ; biosphere
@@ -157,7 +157,7 @@ notebook 04 loads the SDFs premise actually wrote.
 
 A few dataset names are shared by two genuinely different activities (e.g. a multi-output Pb/Zn mine
 allocated once per output metal). Only the pair disambiguates, and the pair is exactly how
-`simpl_minerals` links technosphere exchanges. Notebook 04 runs **every** pair in
+`moria` links technosphere exchanges. Notebook 04 runs **every** pair in
 `market_activity_names.yml` as a functional unit and cross-checks `cfg.FUNCTIONAL_UNITS` (a curated
 subset) against it. The results CSVs, however, store a *name* in `functional_unit`, qualified with the
 reference product only where the name is ambiguous among those actually run — see `build_fu_labels`.

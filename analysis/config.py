@@ -133,7 +133,7 @@ def heatmap_fig_path(category_abbrev: str, heatmap_dir: Path | None = None) -> P
 # --------------------------------------------------------------------------------------------
 # Brightway project and databases
 # --------------------------------------------------------------------------------------------
-PROJECT_NAME = "simpl_minerals_results"
+PROJECT_NAME = "moria_results"
 
 ECOINVENT_DB = "ecoinvent-3.10.1-cutoff"
 BIOSPHERE_DB = "biosphere3"

@@ -25,8 +25,8 @@ import bw2data as bd
 import bw_processing as bwp
 from bw2data.backends import ActivityDataset
 
-from simpl_minerals.extract.extract_additional_lcis import ADDITIONAL_LCI_PATH
-from simpl_minerals.load.export_scenario_difference import METADATA_COLUMNS
+from moria.extract.extract_additional_lcis import ADDITIONAL_LCI_PATH
+from moria.load.export_scenario_difference import METADATA_COLUMNS
 
 try:  # same solver bw2calc uses; it caches the factorisation of A^T across methods
     from pypardiso import spsolve
@@ -43,7 +43,7 @@ NODE_QUERY_CHUNK = 500  # ids per database query when looking up node names
 # Technosphere flow types that keep their sign on the diagonal / as avoided burden (no flip).
 PRODUCTION_TYPES = {"production", "substitution", "generic production"}
 
-# Copies that simpl_minerals handlers create (e.g. "biobased reductant" heat datasets).
+# Copies that moria handlers create (e.g. "biobased reductant" heat datasets).
 HANDLER_CREATED_TERMS = ("bio-based coke",)
 
 
@@ -230,7 +230,7 @@ CONTRIBUTION_COLUMNS = [
 
 
 def _additional_inventory_names() -> set[str] | None:
-    """Activity names defined in simpl_minerals' additional-inventories workbook.
+    """Activity names defined in moria' additional-inventories workbook.
 
     Returns:
         The names, or None if the workbook cannot be read (e.g. locked while open in Excel).
@@ -278,7 +278,7 @@ def build_box_ids(base_db: str, fg_db: str) -> set[int]:
 
     The box is every ``base_db`` activity that also exists in ``fg_db`` (matched on name, reference
     product, location, as the superstructure export re-codes activities). Everything else must be a
-    simpl_minerals additional inventory, which stays outside so a lever technology is one input.
+    moria additional inventory, which stays outside so a lever technology is one input.
 
     Args:
         base_db: The superstructure database.
@@ -315,7 +315,7 @@ def build_box_ids(base_db: str, fg_db: str) -> set[int]:
     if unknown:
         raise ValueError(
             f"{len(unknown)} activities in '{base_db}' are neither in the foreground database "
-            f"'{fg_db}' nor simpl_minerals additional inventories: {unknown}"
+            f"'{fg_db}' nor moria additional inventories: {unknown}"
         )
     return box_ids
 

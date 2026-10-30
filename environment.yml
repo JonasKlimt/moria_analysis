@@ -23,5 +23,5 @@ dependencies:
       - bw2calc==2.5.0
       - bw_processing==1.5
       - premise==2.4.4
-      # parametrised foreground model, not on PyPI (developed in the sibling simpl_minerals folder)
-      - simpl_minerals @ git+https://github.com/JonasKlimt/simpl_minerals
+      # parametrised foreground model, not on PyPI (developed in the sibling moria folder)
+      - moria @ git+https://github.com/JonasKlimt/moria
