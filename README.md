@@ -1,7 +1,6 @@
 # Prospective LCA of nine mineral markets with moria
 
-Prospective life-cycle assessment of nine mineral global markets (Al, Au, Co, Cu, Li, Ni, Pb, Zn,
-graphite) from 2025 to 2050, using the [moria](https://github.com/JonasKlimt/moria) model.
+Prospective life-cycle assessment of 49 commodities across 217 production pathways from 2025 to 2050, using the [moria](https://github.com/JonasKlimt/moria) model.
 
 > [!NOTE]
 > This analysis is part of the publication:
