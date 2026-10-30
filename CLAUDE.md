@@ -8,19 +8,20 @@ A prospective LCA pipeline (not an installable package) for nine mineral global 
 It stitches together three layers, each with its own upstream source:
 
 1. **Prospective background** — ecoinvent 3.10.1 cut-off transformed by [premise](https://github.com/polca/premise)
-   into *one* superstructure database holding seven REMIND scenarios.
+   into *one* superstructure database holding six TIAM-UCL (SSP2-RCP45) scenarios, 2025–2050, plus two
+   SSP2-RCP26 scenarios (2025, 2050) for a background sensitivity analysis (see "Sensitivity background").
 2. **Parametrised foreground** — the Lai et al. mineral inventories run through
    [`simpl_minerals`](https://github.com/JonasKlimt/simpl_minerals) (a pip dependency from GitHub,
    developed in the sibling `../simpl_minerals/` folder), which turns the parameter table into *one*
    foreground superstructure database plus a scenario difference file (SDF).
-3. **Parameter projections** — technology diffusion rates, linear efficiency trajectories and
-   ore-grade decline scenarios. Diffusion rates are *not* modelled here: they are taken verbatim
-   from the SI excel `data/parameters/technology_diffusion_assumptions/SI2_parameter_assumptions.xlsx`
-   (sheet `S2.2 Parameter scenarios`) by `extract_diffusion_rates.py`, which writes
-   `technology_diffusion_rates.csv` *and* the diffusion rows of `parameter_assumptions.xlsx` (the
-   table the LCA reads). The ore-grade inputs come from the sibling `../ore_grade/` repo. The
-   efficiency and ore-grade projections are **not wired into the LCA calculations** — the LCA reads
-   `parameter_assumptions.xlsx` directly.
+3. **Parameter projections** — technology diffusion rates and efficiency improvements. Nothing is
+   modelled here: diffusion rates are taken verbatim from the SI excel
+   `data/parameters/technology_diffusion_assumptions/SI2_parameter_assumptions.xlsx`
+   (sheet `S2.2 Parameter scenarios`) by `extract_diffusion_rates.py`, which writes the diffusion
+   rows of `parameter_assumptions.xlsx` (the table the LCA reads); efficiencies are typed into that
+   same table. The ore-grade projections live in the sibling `../ore_grade/` repo; only their
+   resulting parameter rows are in `parameter_assumptions.xlsx`. The two projection figures read
+   those two excels directly and are **not wired into the LCA calculations**.
 
 ## Environment and commands
 
@@ -32,23 +33,25 @@ There are no tests, no linter and no build step. The three runnable scripts are 
 fail loudly:
 
 ```bash
-conda run -n premise_bw25 python analysis/utils/extract_diffusion_rates.py
+conda run -n premise_bw25 python analysis/utils/parameters/extract_diffusion_rates.py
 ```
 
 ```bash
-conda run -n premise_bw25 python analysis/utils/parameter_projections.py
+conda run -n premise_bw25 python analysis/utils/plotting/plot_parameter_projections.py
 ```
 
 ```bash
 conda run -n premise_bw25 python analysis/utils/extract_market_activity_names.py
 ```
 
-The first re-extracts the diffusion rates from the SI excel into the CSV and into
-`parameter_assumptions.xlsx` (idempotent; the Excel-name → parameter-row/lever mapping is
-`config.DIFFUSION_TECHNOLOGIES`) — rerun notebooks 03/04 afterwards. The second rewrites the
-projection overview figure and the efficiency table (runs `check_diffusion_rates` / `self_check_efficiency`
-on every execution). The third regenerates
-`data/inventories_Lai_et_al_2026/market_activity_names.yml` from the inventory Excels — needed only
+The first re-extracts the diffusion rates from the SI excel into `parameter_assumptions.xlsx`
+(idempotent; the Excel-name → parameter-row/lever mapping is `config.DIFFUSION_TECHNOLOGIES`, which
+must list every block of the sheet) — rerun notebooks 03/04 afterwards. The second draws the two
+projection figures into `results/figures/parameter_projections/`: efficiency improvements (single
+column; the 5-year points of `parameter_assumptions.xlsx` interpolated linearly) and the other
+parameters (double column; yearly SI rates, panel order of the result figures). It runs
+`check_diffusion_rates` on every execution and writes no table. The third regenerates
+`data/inventories_Lai_et_al_2025/market_activity_names.yml` from the inventory Excels — needed only
 when the inventories change.
 
 Notebooks: `conda run -n premise_bw25 jupyter lab`, then run them from the `analysis/` folder.
@@ -66,7 +69,7 @@ plotting without re-running anything** — that is the normal working mode.
 | Notebook | Writes |
 | --- | --- |
 | `01_create_bw_bg_dbs.ipynb` | Brightway project, ecoinvent import, premise background superstructure DB + background SDF, premise GWP method |
-| `02_create_bw_fg_db.ipynb` | all `data/inventories_Lai_et_al_2026/*.xlsx` merged into one foreground DB (`cfg.FG_DB`), codes de-duplicated and exchanges relinked |
+| `02_create_bw_fg_db.ipynb` | all `data/inventories_Lai_et_al_2025/*.xlsx` merged into one foreground DB (`cfg.FG_DB`), codes de-duplicated and exchanges relinked; step 5 makes waste inputs negative and restores missing fuel combustion emissions (see below) |
 | `03_run_simpl_minerals.ipynb` | `parametrize_inventories(..., superstructure=True)` → `cfg.SUPERSTRUCTURE_DB` + foreground SDF |
 | `04_superstructure_lca.ipynb` | `run_superstructure_lca_combined` over `cfg.SCENARIO_COMBINATIONS` → totals CSV + contributions Parquet |
 | `05b_plot_route_contributions.ipynb` | contribution timeseries and per-market figures for every impact category, parameter-effect figures |
@@ -74,6 +77,31 @@ plotting without re-running anything** — that is the normal working mode.
 `03_run_simpl_minerals.ipynb` and `05b_plot_route_contributions.ipynb` replaced the earlier
 `03_run_superstructure_mode.ipynb` and `05_plot_results.ipynb`; the old names survive only in git
 history.
+
+### Foreground corrections (notebook 02, step 5)
+
+Step 5a, `utils/inventory_correction/waste_inflows.py` (`run_waste_inflow_correction`): technosphere inputs
+of `cfg.FG_DB` whose *reference product* contains `waste_keywords` (waste, tailing, sludge, slag) must be
+negative; positive ones are flipped (same amount) unless the product is in `waste_inflow_exclusions`
+(genuine material inputs such as vanadium slag; reviewed list in the YAML). Prints found / changed / kept and
+writes `waste_inflow_log.csv`. Known gap: other missing exchanges (some tailings, smelter slag, water flows)
+are not corrected automatically. The rules for both steps live in `exchanges_to_check.yml`.
+
+Step 5b, fuel-emission correction: `analysis/utils/inventory_correction/fuel_substitution.py` runs on `cfg.FG_DB` only. For each activity
+it compares the CO2 booked to air with the CO2 its raw fuel inputs would emit (factor = CO2 / fuel use
+of the matching ecoinvent combustion dataset, read from `cfg.BG_DB` at run time and never written to
+disk). Below `co2_tolerance` x expected, the fuel inputs are replaced by that dataset (heat in MJ) and
+its air/water/soil emissions are subtracted from the activity (exchanges <= 0 are deleted); an activity
+that books no CO2 at all is assumed to lack the other combustion emissions too and keeps them. Carbon that
+stays in the product (`carbon_in_product` in the YAML: anode paste, coke production, calcining,
+synthetic graphite) is exempt; anode consumers get the combustion emissions of that carbon added.
+Fuel classes, dataset names, the location map, heating values and the exemptions are all in
+`exchanges_to_check.yml`; the CSV logs written next to it contain ecoinvent-derived numbers and are
+gitignored. It prints the number of activities with missing emissions and, per fuel class, the activities
+converted to the combustion dataset. Inputs that are already combustion/heat datasets are never touched. The code is split into
+`fuel_rules.py` (YAML lookups), `heat_profiles.py` (bg combustion datasets, in memory), `fuel_inputs.py`
+(fuel inputs and expected CO2), `emission_edits.py` (exchange edits) and `fuel_substitution.py` (logs and
+the entry point `run_fuel_substitution`); plain functions and NamedTuples, no classes with behaviour.
 
 ## Superstructure mode is the core idea
 
@@ -117,7 +145,7 @@ notebook 04 loads the SDFs premise actually wrote.
 
 ### Naming conventions that must match exactly
 
-- Background scenario strings: `"remind - SSP2-NDC - 2050"` — built from `PREMISE_SCENARIOS`, exactly
+- Background scenario strings: `"tiam-ucl - SSP2-RCP45 - 2050"` — built from `PREMISE_SCENARIOS` (`config.BG_SCENARIO_BY_YEAR`), exactly
   as premise writes them into the background SDF.
 - Foreground scenario strings: `"<lever> 2050 (low|med|high)"` and
   `"<ore grade|all parameters> <year> (low|med|high)"` — these are the *column names* of
@@ -149,9 +177,22 @@ notebook 04) are folded into one `"other"` row per consumer, which `classify_con
 the `Other` group. Summing over `consumer` gives the combined first tier; `contribution_tables(...,
 consumer=...)` gives one stage.
 
+## Sensitivity background (SSP2-RCP26)
+
+`PREMISE_SCENARIOS` also holds two SSP2-RCP26 scenarios (2025, 2050), so `BG_DB` is one superstructure for
+both pathways; its name still says RCP45 (see the `# TODO` in `config.py`). `BG_SCENARIO_BY_YEAR` and
+`SCENARIO_COMBINATIONS` stay main-pathway only; their twins are `SENSITIVITY_BG_SCENARIO_BY_YEAR` and
+`SENSITIVITY_SCENARIO_COMBINATIONS` (both built by the same helpers, `bg_scenario_by_year` and
+`scenario_combinations`). The last section of notebook 04 runs them and saves the scores only (no
+contributions) to `cfg.SENSITIVITY_RESULTS_TOTAL_CSV`, same schema as above, so the main CSV and Parquet
+stay RCP45. `plotting/plot_sensitivity.py` redraws the parameter-effects figures from it into
+`cfg.PARAMETER_EFFECTS_SENSITIVITY_FIG_DIR`, through the optional `pathway` argument of `pa_background`,
+`load_parameter_effects` and `load_route_parameter_matrix` (default: the main pathway). Changing
+`PREMISE_SCENARIOS` re-randomises premise's activity codes, so notebooks 01–04 must all be re-run.
+
 ## Figures
 
-`analysis/utils/plot_style.py` encodes the target journal's (ES&T) requirements: canvas width in mm,
+`analysis/utils/plotting/plot_style.py` encodes the target journal's (ES&T) requirements: canvas width in mm,
 Arial, 0.6 pt spines, 0.5 pt minimum line weight, 600 dpi. Call `apply_style()` once per notebook.
 
 **Never pass `dpi=` or `bbox_inches="tight"` to `savefig`** — the style sets `savefig.dpi` and
@@ -164,27 +205,34 @@ tables in `plot_style.py`, read by the plotting modules. Add a group there, not 
 Contribution groups are two tables: `CONTRIBUTION_GROUPS` (the legend name itself, family, colour —
 in stacking order) and `CONTRIBUTION_KEYWORDS` (substring rules on the input's reference product,
 in *matching precedence*, which deliberately differs from the display order; a group may appear
-twice so specific names beat generic keywords). Biosphere rows are always the "Direct emissions"
+twice so specific names beat generic keywords). `CONTRIBUTION_NAME_RULES` is tested first, on the
+input's *activity name* (coal/coke-fired heat has a generic "heat, ..." reference product; each rule
+has an exclusion list, e.g. coal tar, coal ash). Biosphere rows are always the "Direct emissions"
 group; `IMPACT_CATEGORY_PLOT_LABELS` only relabels it per category ("Direct land use"), next to
 the category's axis label. A new impact category needs an entry there and in
 `IMPACT_CATEGORY_ABBREV` — `plotting.impact_categories()` raises otherwise.
 After changing keywords, re-classify every input product and look for substring accidents
 ("dust" once caught "industrial").
+The parameter order of both parameter-effects figures is set once, in `PARAMETER_EFFECTS_GROUPS`
+(`plot_style.py`); `PARAMETER_PANEL_ORDER` puts the background change (2025 -> 2050) in front of it.
+In the route contribution figure the two routes of a commodity keep only the room their y tick labels
+need, and `COMMODITY_GUTTER_MM` is added between commodities (`_space_commodity_pairs`).
 Note `_diverging_stack`: positive layers stack up from zero and negative ones down, because a plain
 `stackplot` paints positives over negatives (several levers produce avoided burden). Negative parts
 of every group are hatched (`ps.NEGATIVE_HATCH`, white, drawn as a separate hatch-only overlay so the
 fill keeps its seam-closing edge), and the legend's line row carries a hatched swatch explaining it.
 
-Plotting code is split per plot type: `plot_contribution.py` (contribution timeseries; figures go to
-`cfg.contribution_fig_dir(<abbrev>)`, i.e. `results/figures/contribution_over_time/<abbrev>/` plus
-its `all/` subfolder), `plot_parameter_effects.py`, and the shared helpers in `plotting.py`
+Plotting code lives in `analysis/utils/plotting/`, split per plot type: `plot_contribution.py` (contribution timeseries; figures go to
+`cfg.contribution_fig_dir(<abbrev>)`, i.e. `results/figures/contribution_over_time_tiamuclssp2rcp45/<abbrev>/` plus
+its `all/` subfolder; `share=True` / `plot_scaled_contribution_figures` redraw them with every year scaled to the
+absolute total = 100 %, no total lines, into `cfg.CONTRIBUTION_SCALED_FIG_DIR`), `plot_parameter_effects.py`, and the shared helpers in `plotting.py`
 (functional units, `pa_background`, `impact_categories`).
 
 Python utils are formatted with black, line length 110 (run `black -l 110`).
 
 ## Data that is not in git
 
-- `data/inventories_Lai_et_al_2026/*.xlsx` — download from Zenodo (10.5281/zenodo.15075067). Only
+- `data/inventories_Lai_et_al_2025/*.xlsx` — download from Zenodo (10.5281/zenodo.15075067). Only
   `README.md` and `market_activity_names.yml` are tracked.
 - `analysis/export/` — premise logs, change/scenario reports and the ~245 MB background SDF;
   regenerated by notebooks 01 and 03.

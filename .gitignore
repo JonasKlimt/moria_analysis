@@ -27,9 +27,13 @@ analysis/export/
 
 # --- third-party data ------------------------------------------------------------------------
 # Mineral inventories from Lai et al. -- download from Zenodo (see README), not redistributed here.
-data/inventories_Lai_et_al_2026/*
-!data/inventories_Lai_et_al_2026/README.md
-!data/inventories_Lai_et_al_2026/market_activity_names.yml
+data/inventories_Lai_et_al_2025/*
+!data/inventories_Lai_et_al_2025/README.md
+!data/inventories_Lai_et_al_2025/market_activity_names.yml
 
 # --- large files  ----------------------------------------------------------------------------
 results/tables/lca_results/superstructure_bg_fg_lca_results.csv
+results/tables/lca_results/superstructure_bg_fg_lca_results_*.csv
+
+# --- ecoinvent-derived logs of the fuel substitution (notebook 02, step 5) ----------------------
+analysis/utils/inventory_correction/*.csv

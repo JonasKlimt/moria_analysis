@@ -1,0 +1,151 @@
+# Rules for the foreground exchange checks (waste_inflows.py, fuel_substitution.py) -- contains names,
+# locations and heating values only.
+# No ecoinvent emission values are stored here: they are read from the background database
+# at run time and kept in memory.
+
+# ---------------------------------------------------------------------------------------------
+# Waste inflows (waste_inflows.py). Technosphere inputs whose reference product contains one of the
+# keywords (case-insensitive) must be negative (ecoinvent waste convention); positive ones are
+# flipped. Exact reference products below look like genuine material inputs (feedstock, product,
+# infrastructure) and keep their sign. Review.
+# ---------------------------------------------------------------------------------------------
+waste_keywords: [waste, tailing, sludge, slag]
+waste_inflow_exclusions:
+  - Vanadium (V) slag
+  - blast furnace slag
+  - titania slag, 85% titanium dioxide
+  - electric arc furnace slag, for recovery
+  - waste paper, sorted
+  - Cobalt (Co) sludge
+  - wastewater treatment facility, capacity 1E9l/year
+
+# A fuel-using activity passes when the CO2 it books is >= tolerance x the CO2 its fuels emit.
+co2_tolerance: 0.9
+
+# CO2 flows counted as "present" CO2. Order = order in which emissions are reduced.
+co2_flows:
+  - Carbon dioxide, fossil
+  - Carbon dioxide, non-fossil
+
+# Top-level compartments of the combustion dataset that are reduced / added (resources excluded).
+emission_compartments: [air, water, soil]
+
+# ---------------------------------------------------------------------------------------------
+# Locations: location of the activity holding the fuel -> location of the combustion dataset.
+# Anything not listed maps to default_location. Review: Europe is mapped to
+# "Europe without Switzerland"; UA and RU are kept in RoW; the region label
+# "Russia and Rest-of-Europe" is treated as Europe.
+# ---------------------------------------------------------------------------------------------
+default_location: RoW
+location_groups:
+  CA-QC: [CA]
+  CH: [CH]
+  Europe without Switzerland:
+    - Europe
+    - Russia and Rest-of-Europe
+    - DE
+    - IT
+    - NO
+    - SE
+# Chain tried when the mapped location has no dataset for a fuel (then default_location).
+location_fallbacks:
+  CH: [Europe without Switzerland]
+  Europe without Switzerland: []
+  CA-QC: []
+
+# Net calorific values (IPCC 2006, "IPCC Guidelines for National Greenhouse Gas Inventories", Vol. 2 Ch. 1 Table 1.2), MJ per kg. Used only where the unit of the
+# foreground input (kg or MJ) differs from the unit of the fuel input of the combustion dataset.
+lhv_mj_per_kg:
+  Coke: 28.2 # coke oven coke
+  coke: 28.2
+  petroleum coke: 32.5
+  hard coal: 25.8 # other bituminous coal
+
+# ---------------------------------------------------------------------------------------------
+# Fuel classes. `inputs` lists the reference products of foreground inputs that are checked
+# (allow-list, exact match). heat_fuel_product / heat_fuel_unit describe the fuel input of the
+# combustion dataset that replaces them.
+# ---------------------------------------------------------------------------------------------
+fuels:
+  natural gas:
+    heat_activity: heat production, natural gas, at industrial furnace >100kW
+    heat_locations: [CA-QC, Europe without Switzerland, RoW]
+    heat_fuel_product: natural gas, high pressure
+    heat_fuel_unit: cubic meter
+    inputs:
+      - natural gas, high pressure
+      - natural gas, low pressure
+  coke:
+    heat_activity: heat production, at coal coke industrial furnace 1-10MW
+    heat_locations: [RoW, CA-QC]
+    heat_fuel_product: coke
+    heat_fuel_unit: megajoule
+    inputs:
+      - coke
+      - petroleum coke # no own combustion dataset in ecoinvent: treated as coke
+      - Coke # foreground-produced coke
+  coal:
+    heat_activity: heat production, at hard coal industrial furnace 1-10MW
+    heat_locations: [Europe without Switzerland, RoW, CA-QC]
+    heat_fuel_product: hard coal
+    heat_fuel_unit: kilogram
+    inputs:
+      - hard coal
+      - hard coal briquettes # MJ -> kg hard coal via LHV
+      - coal tar # treated as hard coal, 1 kg = 1 kg
+      - charcoal # treated as hard coal, 1 kg = 1 kg (biogenic, see SI)
+  heavy fuel oil:
+    heat_activity: heat production, heavy fuel oil, at industrial furnace 1MW
+    heat_locations: [CH, Europe without Switzerland, CA-QC, RoW]
+    heat_fuel_product: heavy fuel oil
+    heat_fuel_unit: kilogram
+    inputs:
+      - heavy fuel oil
+  light fuel oil:
+    heat_activity: heat production, light fuel oil, at industrial furnace 1MW
+    heat_locations: [CH, Europe without Switzerland, CA-QC, RoW]
+    heat_fuel_product: light fuel oil
+    heat_fuel_unit: kilogram
+    inputs:
+      - light fuel oil
+  diesel:
+    heat_activity: diesel, burned in building machine
+    heat_locations: [GLO]
+    heat_fuel_product: diesel
+    heat_fuel_unit: kilogram
+    fixed_location: GLO
+    inputs:
+      - diesel
+
+# Inputs that are already combustion / heat datasets (emissions sit inside the background dataset):
+# never checked, never replaced. Regular expressions on the reference product.
+already_combustion_patterns:
+  - burned in
+  - ^heat
+  - ^machine operation
+  - operation, diesel
+
+# Fuels without an equivalent combustion dataset in ecoinvent: not checked, logged.
+unmapped_fuels:
+  - liquefied petroleum gas
+  - coal gas
+  - petroleum
+
+# ---------------------------------------------------------------------------------------------
+# Carbon that ends up in the product. Activities matching name_patterns keep their inputs of the
+# carbon_fuels classes (they are not replaced by heat); their other fuels are checked normally.
+# Anode consumers (activities consuming one of anode_products made by such an activity) are
+# checked for the combustion emissions of that carbon and receive them if missing.
+# Review: "Anode fabrication" is NOT listed -- its coke input (2 MJ per kg anode) is small and looks
+# like baking fuel; add "^Anode fabrication$" if it should be treated as carbon in product.
+# ---------------------------------------------------------------------------------------------
+carbon_fuels: [coke, coal]
+carbon_in_product:
+  name_patterns:
+    - Anode/Paste production
+    - Coke production
+    - ^Calcining$
+    - Synthetic graphite production
+anode_products:
+  - Anode/Paste
+  - Carbon anode
