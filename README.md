@@ -7,7 +7,6 @@ graphite) from 2025 to 2050 using the moria model (https://github.com/JonasKlimt
 > This analysis is part of the publication:
 > (...)
 
-# TODO: update workflow.png
 ![Analysis workflow](workflow.png)
 
 # TODO: make this publciation ready: add a section how to replicate this study
