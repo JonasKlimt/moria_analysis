@@ -454,37 +454,27 @@ IMPACT_CATEGORY_PLOT_LABELS = {
 }
 
 # The single-lever parameters that get a panel in the parameter-effects figures, in display order.
-# This is the one place the order is set: the by-category figure and the route heat map read it.
-PARAMETER_EFFECTS_GROUPS = [
-    ("Ore grade", ["ore grade"]),
-    (
-        "Energy supply",
-        [
-            "mine electrification",
-            "equipment electrification",
-            "low T heat electrification",
-            "high T heat via H2",
-            "steam via heat pump",
-            "on-site renewable electricity",
-            "biobased reductant",
-        ],
-    ),
-    (
-        "Efficiency",
-        ["energy efficiency", "material efficiency", "recovery efficiency"],
-    ),
-    (
-        "Tailings and water",
-        [
-            "tailings bioleaching",
-            "tailings backfilling",
-            "water circularity",
-            "water source",
-        ],
-    ),
-    ("Technology switches", ["H2 plasma reduction FeNi", "Low consumable anode use"]),
+# This is the one place the order is set: the by-category figure, the route heat map and the
+# parameter-projection figures read it.
+PARAMETER_EFFECTS_ORDER = [
+    "ore grade",
+    "on-site renewable electricity",
+    "mine electrification",
+    "equipment electrification",
+    "low T heat electrification",
+    "steam via heat pump",
+    "high T heat via H2",
+    "biobased reductant",
+    "H2 plasma reduction FeNi",
+    "recovery efficiency",
+    "energy efficiency",
+    "material efficiency",
+    "tailings backfilling",
+    "tailings bioleaching",
+    "water circularity",
+    "water source",
+    "Low consumable anode use",
 ]
-PARAMETER_EFFECTS_ORDER = [p for _, members in PARAMETER_EFFECTS_GROUPS for p in members]
 # Heat-map columns and by-category panels: the background change (2025 -> 2050, no foreground
 # change) comes first, then the parameters
 BACKGROUND_PANEL = "background change"
@@ -591,7 +581,9 @@ PROJECTION_X_LABELLED_YEARS = (2025, 2050)  # other major ticks stay unlabelled
 PROJECTION_EFFICIENCY_HEIGHT_MM = 70  # width is EST_SINGLE_MM
 PROJECTION_EFFICIENCY_YLIM_PCT = (0, 40)
 PROJECTION_EFFICIENCY_YTICK_PCT = 10
-PROJECTION_EFFICIENCY_GROUP = "Efficiency"  # group of PARAMETER_EFFECTS_GROUPS shown in that figure
+PROJECTION_EFFICIENCY_PARAMETERS = [  # shown in that figure, in the order of PARAMETER_EFFECTS_ORDER
+    p for p in PARAMETER_EFFECTS_ORDER if p.endswith(" efficiency")
+]
 # Efficiency columns: suffix of the parameter row in parameter_assumptions.xlsx, column title
 PROJECTION_EFFICIENCY_STAGES = [("M/C", "Mining/concentration"), ("P/R", "Purification/refining")]
 PROJECTION_PARAMETER_HEIGHT_MM = 75  # width is EST_DOUBLE_MM
@@ -599,5 +591,5 @@ PROJECTION_PARAMETER_GRID = (2, 7)  # panels: 13 parameters, the last slot holds
 PROJECTION_W_PAD_MM = 0.8  # horizontal padding around each panel (default ~2 mm)
 PROJECTION_PARAMETER_YLIM_PCT = (0, 100)
 PROJECTION_PARAMETER_YTICK_PCT = 20
-PROJECTION_PARAMETER_EXCLUDED_GROUPS = ("Ore grade", PROJECTION_EFFICIENCY_GROUP)  # not diffusion rates
+PROJECTION_PARAMETER_EXCLUDED = ("ore grade", *PROJECTION_EFFICIENCY_PARAMETERS)  # not diffusion rates
 PROJECTION_TITLE_WRAP_CHARS = 14

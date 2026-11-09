@@ -52,29 +52,13 @@ class Series(NamedTuple):
 # --------------------------------------------------------------------------------------------
 # Data
 # --------------------------------------------------------------------------------------------
-def _group_members(group: str) -> list[str]:
-    """Parameters of one group of ``plot_style.PARAMETER_EFFECTS_GROUPS``.
-
-    Args:
-        group: Group name.
-
-    Returns:
-        The member parameters in display order.
-
-    Raises:
-        KeyError: If the group does not exist.
-    """
-    return dict(ps.PARAMETER_EFFECTS_GROUPS)[group]
-
-
 def _diffusion_parameters() -> list[str]:
     """Levers of the parameter figure: result-figure order without ore grade and efficiencies.
 
     Returns:
         The lever names, e.g. "mine electrification".
     """
-    excluded = {p for g in ps.PROJECTION_PARAMETER_EXCLUDED_GROUPS for p in _group_members(g)}
-    return [p for p in ps.PARAMETER_EFFECTS_ORDER if p not in excluded]
+    return [p for p in ps.PARAMETER_EFFECTS_ORDER if p not in ps.PROJECTION_PARAMETER_EXCLUDED]
 
 
 def _interpolate_years(years: list[int], values: np.ndarray) -> np.ndarray:
@@ -107,7 +91,7 @@ def load_efficiency_series() -> dict[tuple[str, str], Series]:
         raise ValueError(f"'all parameters' columns span {years[0]}-{years[-1]}, not {START_YEAR}-{END_YEAR}")
 
     series = {}
-    for parameter in _group_members(ps.PROJECTION_EFFICIENCY_GROUP):
+    for parameter in ps.PROJECTION_EFFICIENCY_PARAMETERS:
         for suffix, _ in ps.PROJECTION_EFFICIENCY_STAGES:
             row = f"{parameter} {suffix}"
             if row not in table.index:
@@ -240,7 +224,7 @@ def plot_efficiency_figure(series: dict[tuple[str, str], Series]) -> Figure:
     Returns:
         The figure (single column, shared axes).
     """
-    parameters = _group_members(ps.PROJECTION_EFFICIENCY_GROUP)
+    parameters = ps.PROJECTION_EFFICIENCY_PARAMETERS
     stages = ps.PROJECTION_EFFICIENCY_STAGES
     fig, axes = plt.subplots(
         len(stages),

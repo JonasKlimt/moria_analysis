@@ -12,6 +12,8 @@ dependencies:
   - pypardiso=0.4.6  # sparse solver used by bw2calc, pulls in MKL
   - bw2analyzer=0.11.7
   - premise_gwp=0.9.10
+  - jupyterlab  # to run the notebooks (not imported by the scripts)
+  - ipykernel
   - pip
   - pip:
       - pandas==2.2.3
@@ -23,5 +25,6 @@ dependencies:
       - bw2calc==2.5.0
       - bw_processing==1.5
       - premise==2.4.4
+      - pyarrow==20.0.0  # parquet I/O (pandas); premise pulls in the latest, which needs NumPy 2
       # parametrised foreground model, not on PyPI (developed in the sibling moria folder)
       - moria @ git+https://github.com/JonasKlimt/moria

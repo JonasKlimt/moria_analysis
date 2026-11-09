@@ -60,6 +60,7 @@ lhv_mj_per_kg:
   coke: 28.2
   petroleum coke: 32.5
   hard coal: 25.8 # other bituminous coal
+  hard coal briquettes: 20.7 # patent fuel
 
 # ---------------------------------------------------------------------------------------------
 # Fuel classes. `inputs` lists the reference products of foreground inputs that are checked
@@ -91,9 +92,15 @@ fuels:
     heat_fuel_unit: kilogram
     inputs:
       - hard coal
-      - hard coal briquettes # MJ -> kg hard coal via LHV
       - coal tar # treated as hard coal, 1 kg = 1 kg
       - charcoal # treated as hard coal, 1 kg = 1 kg (biogenic, see SI)
+  hard coal briquettes:
+    heat_activity: heat production, hard coal briquette, stove 5-15kW
+    heat_locations: [Europe without Switzerland, RoW]
+    heat_fuel_product: hard coal briquettes
+    heat_fuel_unit: megajoule
+    inputs:
+      - hard coal briquettes # kg -> MJ via LHV
   heavy fuel oil:
     heat_activity: heat production, heavy fuel oil, at industrial furnace 1MW
     heat_locations: [CH, Europe without Switzerland, CA-QC, RoW]
@@ -139,7 +146,7 @@ unmapped_fuels:
 # Review: "Anode fabrication" is NOT listed -- its coke input (2 MJ per kg anode) is small and looks
 # like baking fuel; add "^Anode fabrication$" if it should be treated as carbon in product.
 # ---------------------------------------------------------------------------------------------
-carbon_fuels: [coke, coal]
+carbon_fuels: [coke, coal, hard coal briquettes]
 carbon_in_product:
   name_patterns:
     - Anode/Paste production

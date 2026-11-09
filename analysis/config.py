@@ -116,18 +116,19 @@ def contribution_fig_dir(category_abbrev: str, scaled: bool = False) -> Path:
     return base / category_abbrev
 
 
-def heatmap_fig_path(category_abbrev: str, heatmap_dir: Path | None = None) -> Path:
+def heatmap_fig_path(category_abbrev: str, heatmap_dir: Path | None = None, case: str = "med") -> Path:
     """File of one impact category's route x parameter heat map (05).
 
     Args:
         category_abbrev: Impact-category abbreviation, e.g. "CC" (see plot_style.IMPACT_CATEGORY_ABBREV).
         heatmap_dir: Folder of the heat maps; defaults to ``PARAMETER_EFFECTS_HEATMAP_DIR``.
+        case: Ambition case ("low", "med" or "high"); each case has its own subfolder.
 
     Returns:
         Path of the PNG.
     """
     heatmap_dir = heatmap_dir or PARAMETER_EFFECTS_HEATMAP_DIR
-    return heatmap_dir / f"parameter_effects_2050_routes_heatmap_{category_abbrev}.png"
+    return heatmap_dir / case / f"parameter_effects_2050_routes_heatmap_{category_abbrev}.png"
 
 
 # --------------------------------------------------------------------------------------------
@@ -141,7 +142,7 @@ BIOSPHERE_DB = "biosphere3"
 # Premise background superstructure database (notebook 1) and the scenarios it contains.
 # TODO: the name says RCP45, but the database also holds the RCP26 sensitivity scenarios. Rename it to a
 # pathway-neutral name; that renames FG_DB, SUPERSTRUCTURE_DB and both SDFs and needs a full re-run of 01-04.
-BG_DB = "ecoinvent3.10.1_tiamucl_SSP2RCP45_superstructure"
+BG_DB = "ecoinvent3.10.1_tiamucl_SSP2RCP45_26"
 PREMISE_SCENARIOS = [
     {"model": "tiam-ucl", "pathway": "SSP2-RCP45", "year": 2025},
     {"model": "tiam-ucl", "pathway": "SSP2-RCP45", "year": 2030},
@@ -178,7 +179,7 @@ SENSITIVITY_BG_SCENARIO_BY_YEAR = bg_scenario_by_year(SENSITIVITY_BG_PATHWAY)
 # Foreground: inventories connected to BG_DB + superstructure db
 FG_DB_PREFIX = "mineral_lcis"
 FG_DB = f"{FG_DB_PREFIX}_{BG_DB}"  # "mineral_lcis_superstructure_test"
-SUPERSTRUCTURE_DB = f"{FG_DB}_superstructure"  # base database used for the LCA
+SUPERSTRUCTURE_DB = f"{FG_DB}_superstructure"  # base database used for the LCA; name fixed by moria
 
 # --------------------------------------------------------------------------------------------
 # Foreground parameter scenarios

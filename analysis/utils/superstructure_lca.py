@@ -25,7 +25,10 @@ import bw2data as bd
 import bw_processing as bwp
 from bw2data.backends import ActivityDataset
 
-from moria.extract.extract_additional_lcis import ADDITIONAL_LCI_PATH
+from moria.extract.extract_additional_lcis import (
+    ADDITIONAL_LCI_PATH,
+    MULTIFUNCTIONALITY_OPTIONS,
+)
 from moria.load.export_scenario_difference import METADATA_COLUMNS
 
 try:  # same solver bw2calc uses; it caches the factorisation of A^T across methods
@@ -248,7 +251,11 @@ def _additional_inventory_names() -> set[str] | None:
     for sheet in sheets.values():
         for row in sheet.itertuples(index=False):
             if len(row) > 1 and str(row[0]).strip() == "Activity":
-                names.add(str(row[1]).strip())
+                name = str(row[1]).strip()
+                # moria strips the multifunctionality tag from the dataset names it writes
+                for option in MULTIFUNCTIONALITY_OPTIONS:
+                    name = name.removesuffix(f" ({option})")
+                names.add(name)
     return names
 
 

@@ -213,7 +213,7 @@ the category's axis label. A new impact category needs an entry there and in
 `IMPACT_CATEGORY_ABBREV` — `plotting.impact_categories()` raises otherwise.
 After changing keywords, re-classify every input product and look for substring accidents
 ("dust" once caught "industrial").
-The parameter order of both parameter-effects figures is set once, in `PARAMETER_EFFECTS_GROUPS`
+The parameter order of both parameter-effects figures (and the projection figures) is set once, in `PARAMETER_EFFECTS_ORDER`
 (`plot_style.py`); `PARAMETER_PANEL_ORDER` puts the background change (2025 -> 2050) in front of it.
 In the route contribution figure the two routes of a commodity keep only the room their y tick labels
 need, and `COMMODITY_GUTTER_MM` is added between commodities (`_space_commodity_pairs`).

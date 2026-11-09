@@ -75,6 +75,20 @@ def _relative_change_pct(score: pd.Series, baseline: pd.Series) -> pd.Series:
     return (score - baseline) / baseline.abs() * 100
 
 
+def _change_pct_of_reference(score: pd.Series, subtract: pd.Series, reference: pd.Series) -> pd.Series:
+    """Change of a score vs. ``subtract`` in %, relative to the magnitude of a different reference.
+
+    Args:
+        score: Scenario scores.
+        subtract: Scores deducted from ``score``, aligned with it.
+        reference: Scores whose magnitude the difference is expressed in, aligned with ``score``.
+
+    Returns:
+        (score - subtract) / |reference| * 100.
+    """
+    return (score - subtract) / reference.abs() * 100
+
+
 def load_parameter_effects(
     year: int = 2050,
     csv_path: Path | None = None,
@@ -477,10 +491,12 @@ def load_route_parameter_matrix(
     """Relative change per route (rows) for the background change, each parameter and all parameters.
 
     Columns are ``ps.ROUTE_HEATMAP_BG_COLUMN``, ``ps.PARAMETER_EFFECTS_ORDER`` and "all parameters".
-    The background column is the background-only score of ``year`` relative to that of ``start_year``;
-    each parameter column is the score of the "{parameter} {year} ({case})" scenario relative to the
-    background-only score of ``year``. The "all parameters" column is that scenario's score relative
-    to the background-only score of ``start_year``, i.e. the total change since ``start_year``.
+    Every column is expressed in the background-only score of ``start_year``. The background column is
+    the background-only score of ``year`` relative to that of ``start_year``; each parameter column is
+    the score of the "{parameter} {year} ({case})" scenario minus the background-only score of
+    ``year``, i.e. its change on top of the background change (in percentage points). The "all
+    parameters" column is that scenario's score relative to the background-only score of
+    ``start_year``, i.e. the total change since ``start_year``.
 
     Args:
         year: Scenario year.
@@ -521,13 +537,15 @@ def load_route_parameter_matrix(
     if missing:
         raise ValueError(f"scenarios missing from {csv_path.name}: {sorted(missing)}")
     eff["lever"] = eff["scenario_fg"].map(scen)
-    # the total column is the whole change since start_year, like the background column
-    reference = np.where(
-        eff["lever"] == TOTAL_LEVER,
-        eff["functional_unit"].map(start_baseline),
-        eff["functional_unit"].map(baseline),
+    # the total column is the whole change since start_year; a parameter column is its change on top of
+    # the background change, so both are expressed in the start_year baseline
+    eff["start_baseline"] = eff["functional_unit"].map(start_baseline)
+    subtract = np.where(
+        eff["lever"] == TOTAL_LEVER, eff["start_baseline"], eff["functional_unit"].map(baseline)
     )
-    eff["rel_change_pct"] = _relative_change_pct(eff["score"], pd.Series(reference, index=eff.index))
+    eff["rel_change_pct"] = _change_pct_of_reference(
+        eff["score"], pd.Series(subtract, index=eff.index), eff["start_baseline"]
+    )
 
     matrix = eff.pivot(index="functional_unit", columns="lever", values="rel_change_pct")
     matrix = matrix.reindex(index=fu_df["csv_label"], columns=levers)
@@ -711,8 +729,9 @@ def plot_route_parameter_heatmap(
     """Heat map of the 2050 change per production route (rows) and parameter (columns).
 
     From left to right: the "Background change" column (background-only 2025 -> 2050), the block of
-    single parameters (ore grade first) and the "all parameters" total change since 2025 (background
-    and every parameter), each separated by a gap. A
+    single parameters (ore grade first; the change on top of the background change, relative to the
+    2025 score) and the "all parameters" total change since 2025 (background and every parameter),
+    each separated by a gap. A
     blank band sits between the column labels and the first row. Colours follow a symlog diverging
     scale centred on zero change (yellow: decrease, purple: increase) that is capped at
     +-``ps.ROUTE_HEATMAP_LIMIT_PCT``, and every cell carries its actual value. Saves a 600 dpi PNG
@@ -767,32 +786,34 @@ def plot_route_parameter_heatmap(
 def plot_route_parameter_heatmaps(
     impact_categories: list[str] | None = None,
     year: int = 2050,
-    case: str = "med",
+    cases: list[str] | None = None,
     fu_df: pd.DataFrame | None = None,
 ) -> dict[str, Path]:
-    """One route x parameter heat map per impact category, all on the same colour scale.
+    """One route x parameter heat map per impact category and ambition case, all on the same colour scale.
 
     The scale is fixed at +-``ps.ROUTE_HEATMAP_LIMIT_PCT``, so a colour means the same change in
-    each figure.
+    each figure. Each case is saved in its own subfolder (see ``cfg.heatmap_fig_path``).
 
     Args:
         impact_categories: Categories as in the ``impact_category`` column; defaults to all of
             ``ps.IMPACT_CATEGORY_ABBREV``.
         year: Scenario year.
-        case: Ambition case, one of ``ps.PARAMETER_EFFECTS_CASE_ORDER``.
+        cases: Ambition cases; defaults to all of ``ps.PARAMETER_EFFECTS_CASE_ORDER``.
         fu_df: Result of ``heatmap_routes``; resolved if omitted.
 
     Returns:
-        The saved PNG path per category abbreviation.
+        The saved PNG path per figure, keyed "<abbrev>_<case>" (e.g. "CC_low").
     """
     categories = CATEGORY_KEYS if impact_categories is None else impact_categories
+    cases = ps.PARAMETER_EFFECTS_CASE_ORDER if cases is None else cases
     fu_df = heatmap_routes() if fu_df is None else fu_df
 
     paths = {}
-    for category in categories:
-        abbrev = ps.IMPACT_CATEGORY_ABBREV[category]
-        paths[abbrev] = cfg.heatmap_fig_path(abbrev)
-        matrix = load_route_parameter_matrix(year, case, category, fu_df=fu_df)
-        fig = plot_route_parameter_heatmap(matrix, fu_df, paths[abbrev], impact_category=category)
-        plt.close(fig)  # five 600 dpi canvases are not kept alive
+    for case in cases:
+        for category in categories:
+            abbrev = ps.IMPACT_CATEGORY_ABBREV[category]
+            path = paths[f"{abbrev}_{case}"] = cfg.heatmap_fig_path(abbrev, case=case)
+            matrix = load_route_parameter_matrix(year, case, category, fu_df=fu_df)
+            fig = plot_route_parameter_heatmap(matrix, fu_df, path, impact_category=category)
+            plt.close(fig)  # 600 dpi canvases are not kept alive
     return paths
