@@ -140,8 +140,6 @@ ECOINVENT_DB = "ecoinvent-3.10.1-cutoff"
 BIOSPHERE_DB = "biosphere3"
 
 # Premise background superstructure database (notebook 1) and the scenarios it contains.
-# TODO: the name says RCP45, but the database also holds the RCP26 sensitivity scenarios. Rename it to a
-# pathway-neutral name; that renames FG_DB, SUPERSTRUCTURE_DB and both SDFs and needs a full re-run of 01-04.
 BG_DB = "ecoinvent3.10.1_tiamucl_SSP2RCP45_26"
 PREMISE_SCENARIOS = [
     {"model": "tiam-ucl", "pathway": "SSP2-RCP45", "year": 2025},
@@ -385,41 +383,33 @@ FUS_CONTRIBUTION = [
         "label": "Natural,\nChina",
     },
 ]
-# Double-column detail figure: production routes are the columns (in order), impact categories the rows.
-# Every route is drawn for every category; there are no commodity headers, so each label names the product.
-FUS_CONTRIBUTION_DETAIL = [
-    {
-        "name": "Pb recovery from Zn ore mining and Zn production in China through Smelting",
-        "reference_product": "Refined Pb",
-        "label": "Refined Pb,\nZn ore, China",
-    },
-    {
-        "name": "Laterite ore mining and FeNi production in Colombia through RKEF",
-        "reference_product": "FeNi",
-        "label": "FeNi, RKEF,\nColombia",
-    },
-    {
-        "name": "Spodumene ore mining in Australia/Greenbushes and Li2CO3 production in China/Shehong",
-        "reference_product": "Battery-grade Li2CO3",
-        "label": "Li$_2$CO$_3$, spodumene,\nAustralia → China",
-    },
-    {
-        "name": "Cu/Co ore mining in DRC and CoSO4 production in China/Tongxiang",
-        "reference_product": "CoSO4",
-        "label": "CoSO$_4$, Cu/Co ore,\nDRC → China",
-    },
-    {
-        "name": "Pb/Zn ore mining and Pb/Zn production in Canada/Peru/Chile/the US",
-        "reference_product": "Refined Zn",
-        "label": "Refined Zn, Pb/Zn\nore, Americas",
-    },
-    {
-        "name": "Graphite ore mining in China/Heilongjiang and natural graphite production in China/Shandong",
-        "reference_product": "Battery-grade graphite",
-        "label": "Natural graphite,\nChina",
-    },
-]
-CONTRIBUTION_DETAIL_CATEGORIES = ["land use", "resources", "acidification", "ecotoxicity: freshwater"]
+# Double-column detail figure: one block of panels per impact category (tagged a, b, ... in this order, two
+# blocks per row) with the category's own production routes, taken from FUS_CONTRIBUTION by their label.
+_ROUTES = {fu["label"].replace("\n", " "): fu for fu in FUS_CONTRIBUTION}
+# this figure has no commodity headers, so the graphite label must name the product
+_NATURAL_GRAPHITE = {**_ROUTES["Natural, China"], "label": "Natural graphite,\nChina"}
+FUS_CONTRIBUTION_DETAIL = {
+    "land use": [
+        _ROUTES["FeNi, RKEF, Colombia"],
+        _ROUTES["Refined Pb, Cu ore, Sweden"],
+        _ROUTES["Al ingot, bauxite, Oceania"],
+    ],
+    "resources": [  # water use
+        _NATURAL_GRAPHITE,
+        _ROUTES["Cu cathode, pyro, China"],
+        _ROUTES["CoSO$_4$, Cu/Co ore, DRC → China"],
+    ],
+    "acidification": [
+        _ROUTES["Cu cathode, pyro, China"],
+        _ROUTES["CoSO$_4$, Cu/Co ore, DRC → China"],
+        _ROUTES["Li$_2$CO$_3$, brine, Atacama, Chile"],
+    ],
+    "ecotoxicity: freshwater": [
+        _ROUTES["Refined Pb, Zn ore, China"],
+        _ROUTES["Refined Zn, Pb/Zn ore, Americas"],
+        _ROUTES["Al ingot, bauxite, Oceania"],
+    ],
+}
 # Commodity (market) layout of the route-level contribution figure
 CONTRIBUTION_COMMODITY_GRID = [
     ["Aluminium (Al) global market", "Nickel (Ni) global market", "Graphite (C) global market"],

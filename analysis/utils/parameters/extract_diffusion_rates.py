@@ -154,18 +154,25 @@ def _header_map(ws: Worksheet) -> dict[str, int]:
     return {cell.value: cell.column for cell in ws[1] if cell.value is not None}
 
 
-def _row_map(ws: Worksheet, headers: dict[str, int]) -> dict[str, int]:
-    """Map each parameter name to its 1-based row.
+def _row_map(ws: Worksheet, headers: dict[str, int]) -> dict[str, list[int]]:
+    """Map each parameter name to its 1-based rows.
+
+    A parameter can occupy several rows (e.g. activity- or location-specific rows).
 
     Args:
         ws: The "parameters" worksheet.
         headers: Result of ``_header_map``.
 
     Returns:
-        Row per parameter.
+        Rows per parameter.
     """
     col = headers["parameters"]
-    return {ws.cell(r, col).value: r for r in range(2, ws.max_row + 1) if ws.cell(r, col).value is not None}
+    rows: dict[str, list[int]] = {}
+    for r in range(2, ws.max_row + 1):
+        name = ws.cell(r, col).value
+        if name is not None:
+            rows.setdefault(name, []).append(r)
+    return rows
 
 
 def _add_lever_columns(ws: Worksheet, lever: str) -> None:
@@ -215,22 +222,19 @@ def update_parameter_excel(wide: pd.DataFrame, path: Path = cfg.PARAMETER_EXCEL)
     for parameter, lever in cfg.DIFFUSION_TECHNOLOGIES.values():
         if parameter not in rows:
             raise ValueError(f"parameter row {parameter!r} missing in {path.name}")
-        row = rows[parameter]
         start = {by_year.loc[START_YEAR, rate_column(parameter, case)] for case in CASES}
         if len(start) != 1:
             raise ValueError(f"{parameter}: low/med/high differ in {START_YEAR}, 'default' is ambiguous")
-        ws.cell(row, headers["default"], start.pop())
-        for header, match in pa_columns.items():
-            if match:
-                year, case = int(match.group(1)), match.group(2)
-                ws.cell(
-                    row,
-                    headers[header],
-                    float(by_year.loc[year, rate_column(parameter, case)]),
-                )
-        for case in CASES:
-            value = float(by_year.loc[END_YEAR, rate_column(parameter, case)])
-            ws.cell(row, headers[f"{lever} {END_YEAR} ({case})"], value)
+        default = start.pop()
+        for row in rows[parameter]:
+            ws.cell(row, headers["default"], default)
+            for header, match in pa_columns.items():
+                if match:
+                    year, case = int(match.group(1)), match.group(2)
+                    ws.cell(row, headers[header], float(by_year.loc[year, rate_column(parameter, case)]))
+            for case in CASES:
+                value = float(by_year.loc[END_YEAR, rate_column(parameter, case)])
+                ws.cell(row, headers[f"{lever} {END_YEAR} ({case})"], value)
     wb.save(path)
 
 

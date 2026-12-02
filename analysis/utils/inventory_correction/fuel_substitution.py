@@ -35,6 +35,7 @@ from utils.inventory_correction.fuel_inputs import (
 )
 from utils.inventory_correction.fuel_rules import Rules, load_rules
 from utils.inventory_correction.heat_profiles import load_heat_profiles
+from utils.inventory_correction.route_coverage import count_routes_touched
 
 LOG_COLUMNS = [
     "activity name",
@@ -193,15 +194,27 @@ def count_activities(rows: pd.DataFrame) -> int:
     return len(rows[ACTIVITY_COLUMNS].drop_duplicates())
 
 
-def print_summary(log: list[dict[str, Any]], corrected: int, rules: Rules) -> None:
-    """Print the activities with missing emissions and the activities per fuel class.
+def print_totals(exchanges: int, routes_touched: int, routes_total: int, datasets: int) -> None:
+    """Print how many exchanges, production routes and LCI datasets the correction touched.
+
+    Args:
+        exchanges: Number of exchanges for which emissions were corrected.
+        routes_touched: Number of production routes with a corrected activity in their supply chain.
+        routes_total: Number of production routes.
+        datasets: Number of corrected LCI datasets (foreground activities).
+    """
+    print(f"Exchanges with corrected emissions: {exchanges}")
+    print(f"Production routes touched: {routes_touched} (of {routes_total})")
+    print(f"LCI datasets touched: {datasets}")
+
+
+def print_summary(log: list[dict[str, Any]], rules: Rules) -> None:
+    """Print the activities per fuel class.
 
     Args:
         log: Rows of the correction log.
-        corrected: Number of activities with missing emissions.
         rules: Loaded rules.
     """
-    print(f"Missing emissions: {corrected}")
     rows = pd.DataFrame(log, columns=LOG_COLUMNS)
     anode = rows["rule"] == RULE_ANODE
     for fuel, fuel_rows in rows[~anode].groupby("fuel class", sort=False):
@@ -211,7 +224,9 @@ def print_summary(log: list[dict[str, Any]], corrected: int, rules: Rules) -> No
         print(f"{fuel} in anodes: combustion emissions added for {count_activities(fuel_rows)} activities")
 
 
-def run_fuel_substitution(fg_db: str, bg_db: str, rules_path: Path, log_csv: Path) -> dict[str, int]:
+def run_fuel_substitution(
+    fg_db: str, bg_db: str, rules_path: Path, log_csv: Path, markets_yml: Path
+) -> dict[str, int]:
     """Correct missing fuel emissions in the foreground database, write the log and print a summary.
 
     Args:
@@ -219,20 +234,31 @@ def run_fuel_substitution(fg_db: str, bg_db: str, rules_path: Path, log_csv: Pat
         bg_db: Name of the background database (read only).
         rules_path: Path of ``exchanges_to_check.yml``.
         log_csv: Output path of the correction log.
+        markets_yml: Path of ``market_activity_names.yml``, which lists the production routes.
 
     Returns:
-        Counts of activities by status and exchanges changed.
+        Counts of activities by status, exchanges changed and production routes touched and in total.
     """
     rules = load_rules(rules_path)
     profiles = load_heat_profiles(bg_db, rules)
     database = bd.Database(fg_db)
     log: list[dict[str, Any]] = []
     counts = {"none": 0, "passed": 0, "corrected": 0}
+    corrected_keys = set()
     for act in list(database):
         new_log, status = correct_activity(act, fg_db, rules, profiles)
         log += new_log
         counts[status] += 1
+        if status == "corrected":
+            corrected_keys.add(act.key)
     database.process()
     pd.DataFrame(log, columns=LOG_COLUMNS).to_csv(log_csv, index=False)
-    print_summary(log, counts["corrected"], rules)
-    return {**counts, "exchanges changed": len(log)}
+    routes_touched, routes_total = count_routes_touched(fg_db, corrected_keys, markets_yml)
+    print_totals(len(log), routes_touched, routes_total, counts["corrected"])
+    print_summary(log, rules)
+    return {
+        **counts,
+        "exchanges changed": len(log),
+        "routes touched": routes_touched,
+        "routes total": routes_total,
+    }

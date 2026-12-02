@@ -73,17 +73,20 @@ ALL_TITLE_FONTSIZE = 6
 ALL_ROW_HEIGHT_MM = 42  # panel + its (up to 4-line) title
 ALL_SUPTITLE_MM = 6  # commodity header strip above the grid
 
-# Geometry of the double-column detail figure (plot_detail_contribution_timeseries): routes in columns,
-# impact categories in rows. Panels are placed in absolute mm, so every panel has the same size.
+# Geometry of the double-column detail figure (plot_detail_contribution_timeseries): one block of panels
+# (routes) per impact category. Panels are placed in absolute mm, so every panel has the same size.
 DETAIL_PANEL_LETTERS = "abcdefgh"
+DETAIL_BLOCKS_PER_ROW = 2
 DETAIL_TITLE_FONTSIZE = 6
-DETAIL_LEFT_MM = 12.5  # canvas edge to the first panel: unit label and y tick labels
-DETAIL_COL_GAP_MM = 9.0  # between two panels: the right panel's y tick labels
+DETAIL_LEFT_MM = 15.0  # canvas edge to the first panel: unit label and y tick labels
+DETAIL_UNIT_OFFSET_MM = 9.5  # panel to its block's unit label, the same for every block so labels align
+DETAIL_COL_GAP_MM = 9.0  # between two panels of a block: the right panel's y tick labels
+DETAIL_BLOCK_GAP_MM = 18.0  # between two blocks: white space, unit label and y tick labels
+DETAIL_LEGEND_STRIP_MM = 33.5  # less spare space under the legend than LEGEND_STRIP_MM
 DETAIL_PANEL_HEIGHT_MM = 30.0
 DETAIL_TAG_MM = 3.0  # height of the "a) Land use" tag line
-DETAIL_TAG_GAP_MM = 5.0  # clearance above the tag line of every row but the first
-DETAIL_TAG_STRIP_MM = 10.0  # above every row but the first: tag gap, tag line and its clearance to the panel
-DETAIL_TITLE_BLOCK_MM = 7.0  # under the first row's tag: the two-line route titles
+DETAIL_TITLE_BLOCK_MM = 7.0  # under each tag: the two-line route titles
+DETAIL_ROW_GAP_MM = 5.0  # between a row's panels and the tags of the next row
 DETAIL_XLABEL_MM = 5.0  # below the last row: first/last year labels
 
 
@@ -1019,23 +1022,103 @@ def plot_route_contribution_timeseries(
     return fig
 
 
+def _detail_columns_mm(n_routes: int) -> tuple[float, list[list[float]]]:
+    """Horizontal geometry of the detail figure.
+
+    Args:
+        n_routes: Panels per impact-category block.
+
+    Returns:
+        The panel width and, per block of a row, the left edge of each of its panels (mm).
+    """
+    n_blocks = DETAIL_BLOCKS_PER_ROW
+    gaps = n_blocks * (n_routes - 1) * DETAIL_COL_GAP_MM + (n_blocks - 1) * DETAIL_BLOCK_GAP_MM
+    panel_w = (ps.EST_DOUBLE_MM - DETAIL_LEFT_MM - EDGE_CLEARANCE_MM - gaps) / (n_blocks * n_routes)
+    block_pitch = n_routes * panel_w + (n_routes - 1) * DETAIL_COL_GAP_MM + DETAIL_BLOCK_GAP_MM
+    lefts = [
+        [DETAIL_LEFT_MM + b * block_pitch + c * (panel_w + DETAIL_COL_GAP_MM) for c in range(n_routes)]
+        for b in range(n_blocks)
+    ]
+    return panel_w, lefts
+
+
+def _detail_rows_mm(n_rows: int) -> tuple[list[float], list[float], float]:
+    """Vertical geometry of the detail figure, measured down from the top of the panel grid.
+
+    Args:
+        n_rows: Rows of impact-category blocks.
+
+    Returns:
+        The top of each row's tag line, the top of each row's panels and the grid height (mm).
+    """
+    head = DETAIL_TAG_MM + DETAIL_TITLE_BLOCK_MM
+    pitch = head + DETAIL_PANEL_HEIGHT_MM + DETAIL_ROW_GAP_MM
+    tag_tops = [EDGE_CLEARANCE_MM + r * pitch for r in range(n_rows)]
+    panel_tops = [top + head for top in tag_tops]
+    grid_mm = panel_tops[-1] + DETAIL_PANEL_HEIGHT_MM + DETAIL_XLABEL_MM
+    return tag_tops, panel_tops, grid_mm
+
+
+def _draw_detail_block(
+    axes: list[Axes],
+    impact_category: str,
+    routes: list[dict[str, str]],
+    show_x_labels: bool,
+    share: bool,
+) -> tuple[bool, bool]:
+    """Draw the route panels of one impact category and label the first with its unit.
+
+    Args:
+        axes: One axes per route, left to right.
+        impact_category: Category as in the ``impact_category`` column.
+        routes: Entries with ``name``, ``reference_product`` and ``label``.
+        show_x_labels: Put the first/last year labels under these panels.
+        share: Draw shares (``scale_to_shares``) instead of scores.
+
+    Returns:
+        Whether a panel drew the ore-grade line, and whether any area is negative.
+
+    Raises:
+        ValueError: If a route is unknown or has no contribution rows for the category.
+    """
+    fu_df = resolve_route_fus(routes)
+    contrib = load_contributions(fu_df["csv_label"].tolist(), impact_category)
+    groups, totals = contribution_tables(contrib)
+    if share:
+        groups = scale_to_shares(groups)
+    years = np.array(sorted(contrib["year"].unique()))
+    titles = _panel_titles(fu_df, width=20)
+
+    drew_line = False
+    for ax, label in zip(axes, fu_df["csv_label"]):
+        drew_line |= _draw_panel(
+            ax,
+            years,
+            groups.loc[label].reindex(years).fillna(0.0),
+            totals.loc[label].reindex(years),
+            titles[label],
+            show_x_labels=show_x_labels,
+            title_fontsize=DETAIL_TITLE_FONTSIZE,
+            offset_power=-3,  # no offset text, which would run into the route titles
+            share=share,
+        )
+    axes[0].set_ylabel(SHARE_UNIT_LABEL if share else category_labels(impact_category)["unit"])
+    return drew_line, bool((groups < 0).any().any())
+
+
 def plot_detail_contribution_timeseries(
-    selection: list[dict[str, str]] | None = None,
-    categories: list[str] | None = None,
+    selection: dict[str, list[dict[str, str]]] | None = None,
     out_path: Path | None = None,
     share: bool = False,
 ) -> Figure:
-    """Double-column figure: selected routes (columns) for several impact categories (rows).
+    """Double-column figure: one block of route panels per impact category, two blocks per row.
 
-    Each panel is drawn like those of ``plot_route_contribution_timeseries``. Row ``r`` is one impact
-    category, tagged "a) Land use" above its first panel; its unit is the y-label of the first panel.
-    The route names stand over the first row only, the year labels under the last. Every panel has its
-    own y-axis. The legend is the full contribution legend. Saves a 600 dpi PNG (ES&T double-column
-    width).
+    Each panel is drawn like those of ``plot_route_contribution_timeseries``. Blocks are tagged
+    "a) Land use" and carry their unit on the first panel; the year labels stand under the last row.
+    Every panel has its own y-axis. Saves a 600 dpi PNG (ES&T double-column width).
 
     Args:
-        selection: Entries like ``cfg.FUS_CONTRIBUTION_DETAIL``; defaults to that list.
-        categories: Impact categories, one per row; defaults to ``cfg.CONTRIBUTION_DETAIL_CATEGORIES``.
+        selection: Routes per impact category, in block order; defaults to ``cfg.FUS_CONTRIBUTION_DETAIL``.
         out_path: Output PNG; defaults to ``cfg.CONTRIBUTION_DETAIL_FIG`` (``..._SCALED_FIG`` if ``share``).
         share: Scale every year to 100 % (``scale_to_shares``), no total-score lines, y unit "%".
 
@@ -1043,67 +1126,39 @@ def plot_detail_contribution_timeseries(
         The figure.
 
     Raises:
-        ValueError: If a route is unknown or has no contribution rows for an impact category.
+        ValueError: If the categories differ in their number of routes, or a route is unknown or has no
+            contribution rows for its impact category.
     """
-    fu_df = resolve_route_fus(selection if selection is not None else cfg.FUS_CONTRIBUTION_DETAIL)
-    categories = categories if categories is not None else cfg.CONTRIBUTION_DETAIL_CATEGORIES
-    n_rows, n_cols = len(categories), len(fu_df)
-    width_mm = ps.EST_DOUBLE_MM
+    selection = selection or cfg.FUS_CONTRIBUTION_DETAIL
+    route_counts = {len(routes) for routes in selection.values()}
+    if len(route_counts) != 1:
+        raise ValueError(f"every impact category needs the same number of routes, got {route_counts}")
 
-    # panel boxes in mm; the unit label sits left of the first column only, so all panels share one size
-    panel_w = (width_mm - DETAIL_LEFT_MM - EDGE_CLEARANCE_MM - (n_cols - 1) * DETAIL_COL_GAP_MM) / n_cols
-    tops_mm = []  # distance of every row's panel top from the top of the grid
-    y = EDGE_CLEARANCE_MM + DETAIL_TAG_MM + DETAIL_TITLE_BLOCK_MM
-    for r in range(n_rows):
-        y += DETAIL_TAG_STRIP_MM if r else 0.0
-        tops_mm.append(y)
-        y += DETAIL_PANEL_HEIGHT_MM
-    grid_mm = y + DETAIL_XLABEL_MM
-    height_mm = grid_mm + LEGEND_STRIP_MM
+    panel_w, lefts = _detail_columns_mm(route_counts.pop())
+    n_rows = math.ceil(len(selection) / DETAIL_BLOCKS_PER_ROW)
+    tag_tops, panel_tops, grid_mm = _detail_rows_mm(n_rows)
+    width_mm, height_mm = ps.EST_DOUBLE_MM, grid_mm + DETAIL_LEGEND_STRIP_MM
 
     ps.apply_style()
     fig = plt.figure(figsize=(ps.mm_to_inch(width_mm), ps.mm_to_inch(height_mm)), layout="none")
-    grid_fig, legend_fig = fig.subfigures(2, 1, height_ratios=[grid_mm, LEGEND_STRIP_MM], hspace=0)
-    titles = _panel_titles(fu_df, width=20)
+    grid_fig, legend_fig = fig.subfigures(2, 1, height_ratios=[grid_mm, DETAIL_LEGEND_STRIP_MM], hspace=0)
 
-    x_ref, drew_line, any_negative = None, False, False
-    for r, category in enumerate(categories):
-        labels = category_labels(category)
-        contrib = load_contributions(fu_df["csv_label"].tolist(), category)
-        groups, totals = contribution_tables(contrib)
-        if share:
-            groups = scale_to_shares(groups)
-        any_negative |= bool((groups < 0).any().any())
-        years = np.array(sorted(contrib["year"].unique()))
-        bottom_frac = 1 - (tops_mm[r] + DETAIL_PANEL_HEIGHT_MM) / grid_mm
-        for c, fu in fu_df.iterrows():
-            x0_mm = DETAIL_LEFT_MM + c * (panel_w + DETAIL_COL_GAP_MM)
-            ax = grid_fig.add_axes(
-                [x0_mm / width_mm, bottom_frac, panel_w / width_mm, DETAIL_PANEL_HEIGHT_MM / grid_mm]
-            )
-            if x_ref is None:
-                x_ref = ax
-            else:
-                ax.sharex(x_ref)
-            label = fu["csv_label"]
-            drew_line |= _draw_panel(
-                ax,
-                years,
-                groups.loc[label].reindex(years).fillna(0.0),
-                totals.loc[label].reindex(years),
-                titles[label] if r == 0 else "",
-                show_x_labels=r == n_rows - 1,
-                title_fontsize=DETAIL_TITLE_FONTSIZE,
-                offset_power=-3,  # no offset text, so the row tag can sit right above the panel
-                share=share,
-            )
-            if c == 0:
-                ax.set_ylabel(SHARE_UNIT_LABEL if share else labels["unit"])
-        tag_top_mm = EDGE_CLEARANCE_MM if r == 0 else tops_mm[r] - DETAIL_TAG_STRIP_MM + DETAIL_TAG_GAP_MM
+    drew_line, any_negative = False, False
+    for i, (category, routes) in enumerate(selection.items()):
+        r, b = divmod(i, DETAIL_BLOCKS_PER_ROW)
+        bottom = 1 - (panel_tops[r] + DETAIL_PANEL_HEIGHT_MM) / grid_mm
+        size = (panel_w / width_mm, DETAIL_PANEL_HEIGHT_MM / grid_mm)
+        axes = [grid_fig.add_axes((left / width_mm, bottom, *size)) for left in lefts[b]]
+        block_line, block_negative = _draw_detail_block(
+            axes, category, routes, show_x_labels=r == n_rows - 1, share=share
+        )
+        drew_line |= block_line
+        any_negative |= block_negative
+        axes[0].yaxis.set_label_coords(-DETAIL_UNIT_OFFSET_MM / panel_w, 0.5)
         grid_fig.text(
-            EDGE_CLEARANCE_MM / width_mm,
-            1 - tag_top_mm / grid_mm,
-            f"{DETAIL_PANEL_LETTERS[r]}) {labels['name']}",
+            (lefts[b][0] - DETAIL_LEFT_MM + EDGE_CLEARANCE_MM) / width_mm,
+            1 - tag_tops[r] / grid_mm,
+            f"{DETAIL_PANEL_LETTERS[i]}) {category_labels(category)['name']}",
             ha="left",
             va="top",
             fontsize=8,
@@ -1118,7 +1173,7 @@ def plot_detail_contribution_timeseries(
     _add_contribution_legend(
         legend_fig,
         set(ps.CONTRIBUTION_GROUP_ORDER),
-        strip_mm=LEGEND_STRIP_MM,
+        strip_mm=DETAIL_LEGEND_STRIP_MM,
         labels=legend_labels,
         include_line_lever=drew_line,
         include_net_line=not share,
@@ -1327,21 +1382,20 @@ def plot_scaled_contribution_figures(
 
 
 def plot_scaled_detail_contribution_timeseries(
-    selection: list[dict[str, str]] | None = None,
-    categories: list[str] | None = None,
+    selection: dict[str, list[dict[str, str]]] | None = None,
     out_path: Path | None = None,
 ) -> Figure:
-    """Detail figure (routes x impact categories) with every year scaled to 100 %.
+    """Detail figure (route blocks per impact category) with every year scaled to 100 %.
 
     Args:
-        selection: Entries like ``cfg.FUS_CONTRIBUTION_DETAIL``; defaults to that list.
-        categories: Impact categories, one per row; defaults to ``cfg.CONTRIBUTION_DETAIL_CATEGORIES``.
+        selection: Routes per impact category; defaults to ``cfg.FUS_CONTRIBUTION_DETAIL``.
         out_path: Output PNG; defaults to ``cfg.CONTRIBUTION_DETAIL_SCALED_FIG``.
 
     Returns:
         The figure.
 
     Raises:
-        ValueError: If a route is unknown or has no contribution rows for an impact category.
+        ValueError: If the categories differ in their number of routes, or a route is unknown or has no
+            contribution rows for its impact category.
     """
-    return plot_detail_contribution_timeseries(selection, categories, out_path, share=True)
+    return plot_detail_contribution_timeseries(selection, out_path, share=True)

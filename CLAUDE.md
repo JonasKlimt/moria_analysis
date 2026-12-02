@@ -72,11 +72,7 @@ plotting without re-running anything** — that is the normal working mode.
 | `02_create_bw_fg_db.ipynb` | all `data/inventories_Lai_et_al_2025/*.xlsx` merged into one foreground DB (`cfg.FG_DB`), codes de-duplicated and exchanges relinked; step 5 makes waste inputs negative and restores missing fuel combustion emissions (see below) |
 | `03_run_moria.ipynb` | `parametrize_inventories(..., superstructure=True)` → `cfg.SUPERSTRUCTURE_DB` + foreground SDF |
 | `04_superstructure_lca.ipynb` | `run_superstructure_lca_combined` over `cfg.SCENARIO_COMBINATIONS` → totals CSV + contributions Parquet |
-| `05b_plot_route_contributions.ipynb` | contribution timeseries and per-market figures for every impact category, parameter-effect figures |
-
-`03_run_moria.ipynb` and `05b_plot_route_contributions.ipynb` replaced the earlier
-`03_run_moria.ipynb` and `05_plot_results.ipynb`; the old names survive only in git
-history.
+| `05_plot_results.ipynb` | contribution timeseries and per-market figures for every impact category, parameter-effect figures |
 
 ### Foreground corrections (notebook 02, step 5)
 
@@ -97,11 +93,15 @@ stays in the product (`carbon_in_product` in the YAML: anode paste, coke product
 synthetic graphite) is exempt; anode consumers get the combustion emissions of that carbon added.
 Fuel classes, dataset names, the location map, heating values and the exemptions are all in
 `exchanges_to_check.yml`; the CSV logs written next to it contain ecoinvent-derived numbers and are
-gitignored. It prints the number of activities with missing emissions and, per fuel class, the activities
-converted to the combustion dataset. Inputs that are already combustion/heat datasets are never touched. The code is split into
+gitignored. It prints the number of exchanges with corrected emissions, of production routes touched
+(of all routes in `market_activity_names.yml`) and of LCI datasets touched, then per fuel class the
+activities converted to the combustion dataset. A route is touched if it or any foreground activity
+upstream of it was corrected; the walk does not enter global-market activities (`route_coverage.py`).
+Inputs that are already combustion/heat datasets are never touched. The code is split into
 `fuel_rules.py` (YAML lookups), `heat_profiles.py` (bg combustion datasets, in memory), `fuel_inputs.py`
-(fuel inputs and expected CO2), `emission_edits.py` (exchange edits) and `fuel_substitution.py` (logs and
-the entry point `run_fuel_substitution`); plain functions and NamedTuples, no classes with behaviour.
+(fuel inputs and expected CO2), `emission_edits.py` (exchange edits), `route_coverage.py` (routes touched)
+and `fuel_substitution.py` (logs and the entry point `run_fuel_substitution`); plain functions and
+NamedTuples, no classes with behaviour.
 
 ## Superstructure mode is the core idea
 
@@ -180,7 +180,7 @@ consumer=...)` gives one stage.
 ## Sensitivity background (SSP2-RCP26)
 
 `PREMISE_SCENARIOS` also holds two SSP2-RCP26 scenarios (2025, 2050), so `BG_DB` is one superstructure for
-both pathways; its name still says RCP45 (see the `# TODO` in `config.py`). `BG_SCENARIO_BY_YEAR` and
+both pathways; `BG_SCENARIO_BY_YEAR` and
 `SCENARIO_COMBINATIONS` stay main-pathway only; their twins are `SENSITIVITY_BG_SCENARIO_BY_YEAR` and
 `SENSITIVITY_SCENARIO_COMBINATIONS` (both built by the same helpers, `bg_scenario_by_year` and
 `scenario_combinations`). The last section of notebook 04 runs them and saves the scores only (no

@@ -508,21 +508,6 @@ PARAMETER_EFFECTS_THRESHOLD_PCT = 0.1
 PARAMETER_EFFECTS_LINTHRESH = 1.0
 
 
-def tint(hex_color: str, amount: float) -> str:
-    """Blend a colour toward white in RGB (an HLS lightness ramp turns saturated hues neon).
-
-    Args:
-        hex_color: Colour as "#RRGGBB".
-        amount: 0 returns the colour itself, 1 returns white.
-
-    Returns:
-        The blended colour as "#RRGGBB".
-    """
-    r, g, b = (int(hex_color.lstrip("#")[i : i + 2], 16) for i in (0, 2, 4))
-    r, g, b = (c + (255 - c) * amount for c in (r, g, b))
-    return "#{:02X}{:02X}{:02X}".format(*(round(c) for c in (r, g, b)))
-
-
 # Colour: hue marks impact category only.
 PARAMETER_EFFECTS_CASE_ORDER = ["low", "med", "high"]
 PARAMETER_EFFECTS_CATEGORY_HUES = {

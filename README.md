@@ -61,9 +61,9 @@ Notebook 01 needs credentials. Copy [`.env.example`](.env.example) to `.env` and
 | `02_create_bw_fg_db` | Imports the Lai inventories as the foreground database and corrects waste inputs and missing fuel combustion emissions. |
 | `03_run_moria` | Runs `moria` in superstructure mode: foreground superstructure database + scenario difference file. |
 | `04_superstructure_lca` | LCA scores and first-tier contributions for all scenario combinations, plus the RCP26 sensitivity. Writes `results/tables/lca_results/`. |
-| `05b_plot_route_contributions` | Contribution timeseries and parameter-effect figures. |
+| `05_plot_results` | Contribution timeseries and parameter-effect figures. |
 
-The committed results in `results/tables/lca_results/` let you run notebook 05b without the ecoinvent and premise credentials.
+The committed results in `results/tables/lca_results/` let you run notebook 05 without the ecoinvent and premise credentials.
 
 Two helper scripts:
 
