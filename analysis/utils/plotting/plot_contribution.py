@@ -52,10 +52,9 @@ LINE_LABEL = "net {short} (background + ore grade)"
 NEGATIVE_LABEL = "negative contribution (hatched)"
 SHARE_AXIS_LABEL = "Share of absolute contributions (%)"  # y label of the figures scaled to 100 %
 SHARE_UNIT_LABEL = "%"
-LEGEND_STRIP_MM = 36  # legend strip below the panel grid (both contribution figures)
+LEGEND_STRIP_MM = 31  # legend strip below the panel grid (both contribution figures)
 LEGEND_TOP_GAP_MM = 6  # free space between the panels' year labels and the legend
-LEGEND_ROW_GAP_MM = 2  # between the colour legend and the line legend under it
-LEGEND_FAMILY_ROW_GAP_MM = 1  # between colour-legend rows, when the families are split over rows
+LEGEND_SIDE_GAP_MM = 4  # between the colour legend and the line legend right of it
 EDGE_CLEARANCE_MM = 2.0  # minimum space between any text and the canvas edge
 HEADER_GAP_PT = 2.0  # space between commodity header and route titles
 COMMODITY_GUTTER_MM = 8.0  # route figure: reference gap between two commodities, in mm wider than the
@@ -82,7 +81,7 @@ DETAIL_LEFT_MM = 15.0  # canvas edge to the first panel: unit label and y tick l
 DETAIL_UNIT_OFFSET_MM = 9.5  # panel to its block's unit label, the same for every block so labels align
 DETAIL_COL_GAP_MM = 9.0  # between two panels of a block: the right panel's y tick labels
 DETAIL_BLOCK_GAP_MM = 18.0  # between two blocks: white space, unit label and y tick labels
-DETAIL_LEGEND_STRIP_MM = 33.5  # less spare space under the legend than LEGEND_STRIP_MM
+DETAIL_LEGEND_STRIP_MM = 31  # less spare space under the legend than LEGEND_STRIP_MM
 DETAIL_PANEL_HEIGHT_MM = 30.0
 DETAIL_TAG_MM = 3.0  # height of the "a) Land use" tag line
 DETAIL_TITLE_BLOCK_MM = 7.0  # under each tag: the two-line route titles
@@ -623,16 +622,14 @@ def _add_contribution_legend(
     strip_mm: float,
     labels: dict[str, str],
     include_line_lever: bool = True,
-    family_rows: list[list[str]] | None = None,
-    line_ncol: int | None = None,
     include_net_line: bool = True,
     include_negative: bool = True,
 ) -> Legend:
     """Contribution legend in its strip below the panel grid.
 
-    The grouped colour legend starts ``LEGEND_TOP_GAP_MM`` below the top of the strip, optionally split
-    into rows of families; the total-score lines and the explanation of the hatch on negative areas
-    follow in one row under it.
+    The grouped colour legend starts ``LEGEND_TOP_GAP_MM`` below the top of the strip. The total-score
+    lines and the explanation of the hatch on negative areas are stacked right of it, top-aligned, and
+    the two are centred together.
 
     Args:
         legend_fig: Subfigure of the legend strip.
@@ -640,13 +637,11 @@ def _add_contribution_legend(
         strip_mm: Height of the strip.
         labels: ``category_labels`` of the impact category.
         include_line_lever: Include the dashed ore-grade entry (False if no panel drew that line).
-        family_rows: Families per colour-legend row, one column each; defaults to one row of all.
-        line_ncol: Columns of the line legend; defaults to all entries in one row.
         include_net_line: Include the net-score entry (False for figures without total-score lines).
         include_negative: Include the explanation of the hatch (False if no area is negative).
 
     Returns:
-        The (first row of the) colour legend.
+        The colour legend.
     """
     direct_family = next(fam for name, fam, _ in ps.CONTRIBUTION_GROUPS if name == ps.DIRECT_EMISSIONS_GROUP)
     rename = {
@@ -654,32 +649,17 @@ def _add_contribution_legend(
         ps.DIRECT_EMISSIONS_GROUP: labels["direct_group"],
     }
     style = {
+        "loc": "upper left",
         "handlelength": 1.4,
         "handletextpad": 0.4,
-        "columnspacing": 1.8,
+        "columnspacing": 1.0,
         "borderaxespad": 0,
     }
-    renderer = legend_fig.figure.canvas.get_renderer()
-    px_per_mm = legend_fig.figure.dpi / 25.4
-    top_mm = LEGEND_TOP_GAP_MM
-    colour_legends = []
-    for k, families in enumerate(family_rows or [None]):
-        if k:
-            top_mm += LEGEND_FAMILY_ROW_GAP_MM
-        handles, legend_labels, headers, ncol = _legend_handles(groups_present, rename, families)
-        legend = legend_fig.legend(
-            handles,
-            legend_labels,
-            loc="upper center",
-            bbox_to_anchor=(0.5, 1 - top_mm / strip_mm),
-            ncol=ncol,
-            **style,
-        )
-        texts = legend.get_texts()
-        for i in headers:
-            texts[i].set_fontweight("bold")
-        top_mm += legend.get_window_extent(renderer).height / px_per_mm
-        colour_legends.append(legend)
+    handles, legend_labels, headers, ncol = _legend_handles(groups_present, rename)
+    colour_legend = legend_fig.legend(handles, legend_labels, ncol=ncol, **style)
+    for i in headers:
+        colour_legend.get_texts()[i].set_fontweight("bold")
+    legends = [colour_legend]
 
     lines = []
     if include_net_line:
@@ -698,24 +678,45 @@ def _add_contribution_legend(
                 NEGATIVE_LABEL,
             )
         )
-    if not lines:
-        return colour_legends[0]
-    top_mm += LEGEND_ROW_GAP_MM
-    line_legend = legend_fig.legend(
-        [h for h, _ in lines],
-        [lab for _, lab in lines],
-        loc="upper center",
-        bbox_to_anchor=(0.5, 1 - top_mm / strip_mm),
-        ncol=line_ncol or len(lines),
-        **{**style, "columnspacing": 2.5},
-    )
-    needed_mm = top_mm + line_legend.get_window_extent(renderer).height / px_per_mm + EDGE_CLEARANCE_MM
+    if lines:
+        line_handles, line_labels = zip(*lines)
+        legends.append(legend_fig.legend(line_handles, line_labels, ncol=1, **style))
+    _place_side_by_side(legend_fig, legends, strip_mm)
+    return colour_legend
+
+
+def _place_side_by_side(legend_fig: SubFigure, legends: list[Legend], strip_mm: float) -> None:
+    """Put legends next to each other, top-aligned and centred together in the legend strip.
+
+    Warns if they do not fit into the strip.
+
+    Args:
+        legend_fig: Subfigure of the legend strip.
+        legends: Legends anchored at their upper left corner, left to right.
+        strip_mm: Height of the strip.
+    """
+    renderer = legend_fig.figure.canvas.get_renderer()
+    px_per_mm = legend_fig.figure.dpi / 25.4
+    boxes = [legend.get_window_extent(renderer) for legend in legends]
+    width_mm = legend_fig.figure.bbox.width / px_per_mm
+    widths_mm = [box.width / px_per_mm for box in boxes]
+    total_mm = sum(widths_mm) + LEGEND_SIDE_GAP_MM * (len(legends) - 1)
+    left_mm = (width_mm - total_mm) / 2
+    for legend, legend_mm in zip(legends, widths_mm):
+        anchor = (left_mm / width_mm, 1 - LEGEND_TOP_GAP_MM / strip_mm)
+        legend.set_bbox_to_anchor(anchor, transform=legend_fig.transSubfigure)
+        left_mm += legend_mm + LEGEND_SIDE_GAP_MM
+
+    needed_mm = LEGEND_TOP_GAP_MM + max(box.height for box in boxes) / px_per_mm + EDGE_CLEARANCE_MM
     if needed_mm > strip_mm:
         warnings.warn(
             f"legend needs {needed_mm:.1f} mm but the strip is {strip_mm:.1f} mm -- raise LEGEND_STRIP_MM",
-            stacklevel=2,
+            stacklevel=3,
         )
-    return colour_legends[0]
+    if total_mm > width_mm - 2 * EDGE_CLEARANCE_MM:
+        warnings.warn(
+            f"legend needs {total_mm:.1f} mm but the canvas is {width_mm:.1f} mm wide", stacklevel=3
+        )
 
 
 def _equalise_panel_boxes(
@@ -912,7 +913,7 @@ def plot_route_contribution_timeseries(
     commodity_grid: list[list[str]] | None = None,
     impact_category: str = GWP_CATEGORY,
     contrib: pd.DataFrame | None = None,
-    height_mm: float = 175,
+    height_mm: float = 170,
     out_path: Path | None = None,
     fu_df: pd.DataFrame | None = None,
     share: bool = False,

@@ -19,6 +19,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import scipy.sparse as sp
+from scipy.sparse.linalg import SuperLU, splu
 
 import bw2calc as bc
 import bw2data as bd
@@ -349,14 +350,18 @@ class _BoxIndex:
     Args:
         lca: An LCA whose ``dicts`` are built.
         box_ids: Result of ``build_box_ids``.
+        lever_ids: Ids of the base database activities outside the box (additional inventories).
     """
 
-    def __init__(self, lca: bc.LCA, box_ids: set[int]) -> None:
+    def __init__(self, lca: bc.LCA, box_ids: set[int], lever_ids: set[int]) -> None:
         activity, product = lca.dicts.activity, lca.dicts.product
         self.activity_ids = _ids_by_position(activity)
-        self.cols = np.array(sorted(activity[i] for i in box_ids if i in activity), dtype=int)
+        ids = sorted((i for i in box_ids if i in activity), key=lambda i: activity[i])
+        self.cols = np.array([activity[i] for i in ids], dtype=int)
+        self.rows = np.array([product[i] for i in ids], dtype=int)  # same order as cols
         self.rows_in_box = np.zeros(len(product), dtype=bool)
-        self.rows_in_box[[product[i] for i in box_ids if i in product]] = True
+        self.rows_in_box[self.rows] = True
+        self.lever_cols = np.array(sorted(activity[i] for i in lever_ids if i in activity), dtype=int)
 
 
 def _method_vectors(lca: bc.LCA, methods: list[tuple]) -> dict[tuple, tuple[np.ndarray, ...]]:
@@ -384,6 +389,32 @@ def _method_vectors(lca: bc.LCA, methods: list[tuple]) -> dict[tuple, tuple[np.n
     return vectors
 
 
+def _box_supply(
+    supply: np.ndarray, box_lu: SuperLU, lever_to_box: sp.csc_matrix, box: _BoxIndex
+) -> np.ndarray:
+    """Supply of the box without the demand that outside-box activities place back on it.
+
+    A lever technology that buys from the box (bioleaching credits foreground products) already carries
+    that impact in its own score, so it must not also scale the box activities. Solves
+    s_B = s_B(full) + A_BB^-1 A_BL s_L.
+
+    Args:
+        supply: Full supply array of the functional unit.
+        box_lu: Factorisation of the box block A_BB.
+        lever_to_box: Block A_BL, box products consumed by the lever activities.
+        box: Box positions.
+
+    Returns:
+        The supply array with corrected box entries; ``supply`` itself if no lever buys from the box.
+    """
+    feedback = lever_to_box @ supply[box.lever_cols]
+    if not feedback.any():
+        return supply
+    corrected = supply.copy()
+    corrected[box.cols] += box_lu.solve(feedback)
+    return corrected
+
+
 def _boundary_exchanges(
     tech_csc: sp.csc_matrix, bio_csc: sp.csc_matrix, supply: np.ndarray, box: _BoxIndex
 ) -> tuple[np.ndarray, ...]:
@@ -396,7 +427,7 @@ def _boundary_exchanges(
     Args:
         tech_csc: Technosphere matrix.
         bio_csc: Biosphere matrix.
-        supply: Supply array of the functional unit.
+        supply: Supply array of the functional unit, as returned by ``_box_supply``.
         box: Box positions.
 
     Returns:
@@ -512,6 +543,9 @@ def _score_scenario(
     vectors = _method_vectors(lca, methods)
     tech_csc = lca.technosphere_matrix.tocsc()
     bio_csc = lca.biosphere_matrix.tocsc()
+    box_products = tech_csc[box.rows]
+    box_lu = splu(box_products[:, box.cols].tocsc())
+    lever_to_box = box_products[:, box.lever_cols]
 
     scores: list[tuple] = []
     chunks: dict[str, list[np.ndarray]] = {
@@ -531,6 +565,7 @@ def _score_scenario(
     for fu_index, fu_key in enumerate(fu_keys):
         lca.lci(demand={activity_ids_by_key[fu_key]: 1})
         supply = lca.supply_array
+        box_supply = _box_supply(supply, box_lu, lever_to_box, box)
         (
             cols,
             tech_consumer,
@@ -539,7 +574,7 @@ def _score_scenario(
             bio_consumer,
             bio_row,
             bio_amount,
-        ) = _boundary_exchanges(tech_csc, bio_csc, supply, box)
+        ) = _boundary_exchanges(tech_csc, bio_csc, box_supply, box)
         consumer = np.concatenate([tech_consumer, bio_consumer])
         exchange_type = np.concatenate(
             [
@@ -577,7 +612,7 @@ def _score_scenario(
             chunks["fu"].append(np.full(n, fu_index))
             chunks["method"].append(np.full(n, method_index))
             chunks["consumer_id"].append(box.activity_ids[cols[k_cons]])
-            chunks["consumer_supply"].append(supply[cols[k_cons]])
+            chunks["consumer_supply"].append(box_supply[cols[k_cons]])
             chunks["exchange_type"].append(k_type)
             chunks["input_row"].append(k_row)
             chunks["score"].append(k_score)
@@ -840,7 +875,8 @@ def run_superstructure_lca_combined(
     base_lca = bc.LCA(first_fu, first_method)
     base_lca.lci(factorize=True)
     base_packages = list(base_lca.packages)
-    box = _BoxIndex(base_lca, box_ids)
+    lever_ids = {id_ for (database, _), id_ in id_mapping.items() if database == base_db} - box_ids
+    box = _BoxIndex(base_lca, box_ids, lever_ids)
     product_ids = _ids_by_position(base_lca.dicts.product)
     flow_ids = _ids_by_position(base_lca.dicts.biosphere)
 

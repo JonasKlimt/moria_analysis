@@ -4,7 +4,7 @@ Prospective life-cycle assessment of 49 commodities across 217 production pathwa
 
 > [!NOTE]
 > This analysis is part of the publication:
-> (...)
+> [PLACEHOLDER]
 
 ![Analysis workflow](workflow.png)
 

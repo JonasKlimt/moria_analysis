@@ -391,16 +391,16 @@ _NATURAL_GRAPHITE = {**_ROUTES["Natural, China"], "label": "Natural graphite,\nC
 FUS_CONTRIBUTION_DETAIL = {
     "land use": [
         _ROUTES["FeNi, RKEF, Colombia"],
-        _ROUTES["Refined Pb, Cu ore, Sweden"],
+        _ROUTES["Refined Au, Au ore, China"],
         _ROUTES["Al ingot, bauxite, Oceania"],
     ],
     "resources": [  # water use
         _NATURAL_GRAPHITE,
-        _ROUTES["Cu cathode, pyro, China"],
+        _ROUTES["Cu cathode, hydro, Chile"],
         _ROUTES["CoSO$_4$, Cu/Co ore, DRC → China"],
     ],
     "acidification": [
-        _ROUTES["Cu cathode, pyro, China"],
+        _ROUTES["Cu cathode, hydro, Chile"],
         _ROUTES["CoSO$_4$, Cu/Co ore, DRC → China"],
         _ROUTES["Li$_2$CO$_3$, brine, Atacama, Chile"],
     ],

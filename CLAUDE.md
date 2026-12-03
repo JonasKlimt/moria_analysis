@@ -124,6 +124,9 @@ Two things to know before touching it:
 The "box" is every activity of `cfg.SUPERSTRUCTURE_DB` that also exists in `cfg.FG_DB` (matched on
 name, reference product, location — the superstructure export re-codes activities); the
 moria additional inventories are outside it on purpose, so a lever technology is one input.
+A lever technology may buy from the box (bioleaching with `multifunctionality="substitution"` credits
+foreground concentrates): `_box_supply` removes that demand from the box supply, so the credit stays
+inside the lever's own input and is not counted twice.
 `build_box_ids` raises on any out-of-box activity that is not an additional inventory. Per scenario,
 `_method_vectors` does one transposed solve per method for λ = cB·A⁻¹; per functional unit every
 exchange crossing the box boundary becomes a row (input: amount × consumer supply × λ; biosphere

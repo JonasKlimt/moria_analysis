@@ -123,18 +123,16 @@ def apply_style() -> None:
 DIRECT_EMISSIONS_GROUP = "Direct emissions"
 OTHER_GROUP = "Other"  # unmatched inputs and the below-cutoff "other" rows
 CONTRIBUTION_GROUPS = [
-    ("Electricity", "Electricity", "#001157"),  # navy
-    ("Compressed air", "Electricity", "#8595FF"),  # navy family, light
-    ("Steam", "Fuels", "#853000"),  # orange family, dark
-    ("Diesel", "Fuels", "#FF7729"),  # orange family, mid
-    ("Heat", "Fuels", "#FFC8A8"),  # orange family, light
+    ("Electricity", "Energy", "#001157"),  # navy, incl. compressed air
+    ("Steam", "Energy", "#853000"),  # orange family, dark
+    ("Diesel", "Energy", "#FF7729"),  # orange family, mid
+    ("Heat", "Energy", "#FFC8A8"),  # orange family, light
     ("Chemicals", "Materials", "#5C2F9D"),  # purple family, dark
     ("Reductants", "Materials", "#895ACE"),  # purple family, mid
     ("Other materials", "Materials", "#CAB4E9"),  # purple family, light
     (DIRECT_EMISSIONS_GROUP, "Emissions", "#35828D"),  # teal-green
     ("Tailings & Waste", "Other", "#24221F"),  # warm grey family, dark
-    ("Equipment & Infrastructure", "Other", "#625F55"),  # warm grey family, mid
-    (OTHER_GROUP, "Other", "#979287"),  # warm grey family, light
+    (OTHER_GROUP, "Other", "#979287"),  # warm grey family, light; incl. equipment & infrastructure
 ]
 CONTRIBUTION_GROUP_COLORS = {name: colour for name, _, colour in CONTRIBUTION_GROUPS}
 CONTRIBUTION_FAMILIES = [
@@ -169,7 +167,7 @@ CONTRIBUTION_KEYWORDS = [
         "Reductants",
         ["petroleum coke"],
     ),
-    ("Equipment & Infrastructure", ["metal smelter", "infrastructure"]),
+    (OTHER_GROUP, ["metal smelter", "infrastructure"]),  # equipment & infrastructure
     (
         "Other materials",
         [
@@ -186,10 +184,10 @@ CONTRIBUTION_KEYWORDS = [
     ),
     ("Heat", ["refinery gas", "petroleum"]),
     ("Diesel", ["burned in building machine", "burned in machinery"]),
-    ("Compressed air", ["compressed air"]),
+    ("Electricity", ["compressed air"]),
     ("Steam", ["steam"]),
     (
-        "Equipment & Infrastructure",
+        OTHER_GROUP,  # equipment & infrastructure
         [
             "battery electric building machine",
             "transport",
